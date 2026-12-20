@@ -1,0 +1,6 @@
+{
+  "name": "箱子工坊 · 萌宠推箱子",
+  "description": "精致的桌面风推箱子益智游戏，包含四大难度关卡、丝滑移动动画与多款可爱萌宠角色皮肤。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
