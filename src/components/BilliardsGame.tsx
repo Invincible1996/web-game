@@ -1576,23 +1576,25 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
     []
   );
 
-  const scheduleAiTurn = useCallback((ballInHand = false, behindLine = false) => {
-    clearAiTimers();
-    const sim = simRef.current;
-    sim.phase = 'ai-thinking';
-    sim.turn = 'ai';
-    sim.needsRedraw = true;
-    setPhase('ai-thinking');
-    setTurn('ai');
-    setStatusBanner(
-      sim.mode === 'snooker'
-        ? ballInHand
-          ? '电脑正在 D 区放置白球...'
-          : `电脑正在观察台面，目标：${getSnookerTargetLabel(sim.snookerTarget)}...`
-        : behindLine
-          ? '电脑正在放置开球线后自由球...'
-          : '电脑正在观察台面球型与袋角线路...'
-    );
+  const scheduleAiTurn = useCallback(
+    (ballInHand = false, behindLine = false, bannerOverride?: string) => {
+      clearAiTimers();
+      const sim = simRef.current;
+      sim.phase = 'ai-thinking';
+      sim.turn = 'ai';
+      sim.needsRedraw = true;
+      setPhase('ai-thinking');
+      setTurn('ai');
+      setStatusBanner(
+        bannerOverride ??
+          (sim.mode === 'snooker'
+            ? ballInHand
+              ? '电脑正在 D 区放置白球...'
+              : `电脑正在观察台面，目标：${getSnookerTargetLabel(sim.snookerTarget)}...`
+            : behindLine
+              ? '电脑正在放置开球线后自由球...'
+              : '电脑正在观察台面球型与袋角线路...')
+      );
 
     aiTimerRef.current = window.setTimeout(() => {
       const s = simRef.current;
@@ -1963,8 +1965,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           setPhase('placing-cue');
           setStatusBanner('双方战平！进入争黑阶段，请你在 D 区放置白球');
         } else {
-          setStatusBanner('双方战平！进入争黑阶段，电脑正在 D 区放置白球...');
-          scheduleAiTurn(true);
+          scheduleAiTurn(true, false, '双方战平！进入争黑阶段，电脑正在 D 区放置白球...');
         }
       };
 
@@ -2030,10 +2031,11 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
             );
           }
         } else {
-          setStatusBanner(
+          scheduleAiTurn(
+            scratched,
+            false,
             `${actor}${foulReason}，电脑加 ${penalty} 分${scratched ? '并获 D 区自由球' : ''}...`
           );
-          scheduleAiTurn(scratched);
         }
         return;
       }
@@ -2101,10 +2103,11 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
             `漂亮！打进${potName}（+${points}分，单杆 ${sim.snookerCurrentBreak} 分），请继续击打${getSnookerTargetLabel(sim.snookerTarget)}`
           );
         } else {
-          setStatusBanner(
+          scheduleAiTurn(
+            false,
+            false,
             `电脑打进${potName}（+${points}分，单杆 ${sim.snookerCurrentBreak} 分），继续击打${getSnookerTargetLabel(sim.snookerTarget)}...`
           );
-          scheduleAiTurn();
         }
         return;
       }
@@ -2118,8 +2121,11 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       syncSnookerUI();
 
       if (shooter === 'player') {
-        setStatusBanner(`未进袋，换电脑击打${getSnookerTargetLabel(sim.snookerTarget)}...`);
-        scheduleAiTurn();
+        scheduleAiTurn(
+          false,
+          false,
+          `未进袋，换电脑击打${getSnookerTargetLabel(sim.snookerTarget)}...`
+        );
       } else {
         sim.turn = 'player';
         sim.phase = 'aiming';
@@ -2364,8 +2370,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           setPhase('aiming');
           setStatusBanner('开球黑8入袋！已摆回置球点，保持开放球局，请继续击球');
         } else {
-          setStatusBanner('电脑开球黑8入袋，已摆回置球点，电脑继续击球...');
-          scheduleAiTurn();
+          scheduleAiTurn(false, false, '电脑开球黑8入袋，已摆回置球点，电脑继续击球...');
         }
       } else {
         const nextTurn: TurnOwner = shooter === 'player' ? 'ai' : 'player';
@@ -2378,8 +2383,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           setPhase('placing-cue');
           setStatusBanner('电脑开球黑8入袋且白球洗袋，黑8已摆回，轮到你放置线后自由球');
         } else {
-          setStatusBanner('你开球黑8入袋且白球洗袋，黑8已摆回，换电脑线后自由球');
-          scheduleAiTurn(true, true);
+          scheduleAiTurn(true, true, '你开球黑8入袋且白球洗袋，黑8已摆回，换电脑线后自由球');
         }
       }
       return;
@@ -2500,8 +2504,11 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           `电脑${foulReason}！轮到你放置${behindLine ? '开球线后' : '全台'}自由球`
         );
       } else {
-        setStatusBanner(`你${foulReason}，换电脑${behindLine ? '线后' : '全台'}自由球击打`);
-        scheduleAiTurn(true, behindLine);
+        scheduleAiTurn(
+          true,
+          behindLine,
+          `你${foulReason}，换电脑${behindLine ? '线后' : '全台'}自由球击打`
+        );
       }
       return;
     }
@@ -2529,8 +2536,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
                   : `好球入袋！继续你的回合${suitTag}`
         );
       } else {
-        setStatusBanner('电脑进球，继续电脑的回合...');
-        scheduleAiTurn();
+        scheduleAiTurn(false, false, '电脑进球，继续电脑的回合...');
       }
       return;
     }
