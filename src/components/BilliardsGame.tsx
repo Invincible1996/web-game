@@ -2696,60 +2696,166 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       c.fillStyle = feltGrad;
       c.fillRect(FELT_X, FELT_Y, FELT_W, FELT_H);
 
-      // Angled Rubber Cushion Rails framing the playing surface
-      c.fillStyle = '#0D4E30';
-      c.beginPath();
-      c.moveTo(FELT_X + CORNER_CUT - 8, FELT_Y - cushionPad);
-      c.lineTo(MID_X - SIDE_CUT + 2, FELT_Y - cushionPad);
-      c.lineTo(MID_X - SIDE_CUT, FELT_Y);
-      c.lineTo(FELT_X + CORNER_CUT, FELT_Y);
-      c.closePath();
-      c.fill();
+      // 6 Recessed Drop Pocket Cavities (drawn beneath cushions so rails naturally frame them)
+      for (const p of POCKETS) {
+        const cavX = p.kind === 'side' ? p.x : p.x + (p.x < MID_X ? -4 : 4);
+        const cavY =
+          p.kind === 'side'
+            ? p.y < MID_Y
+              ? FELT_Y - 12
+              : FELT_B + 12
+            : p.y + (p.y < MID_Y ? -4 : 4);
+        const cavR = p.kind === 'side' ? 23 : 24;
 
-      c.beginPath();
-      c.moveTo(MID_X + SIDE_CUT - 2, FELT_Y - cushionPad);
-      c.lineTo(FELT_R - CORNER_CUT + 8, FELT_Y - cushionPad);
-      c.lineTo(FELT_R - CORNER_CUT, FELT_Y);
-      c.lineTo(MID_X + SIDE_CUT, FELT_Y);
-      c.closePath();
-      c.fill();
+        // Outer leather rim recessed into the wood rail
+        c.fillStyle = '#241208';
+        c.beginPath();
+        c.arc(cavX, cavY, cavR + 3, 0, Math.PI * 2);
+        c.fill();
 
-      c.beginPath();
-      c.moveTo(FELT_X + CORNER_CUT, FELT_B);
-      c.lineTo(MID_X - SIDE_CUT, FELT_B);
-      c.lineTo(MID_X - SIDE_CUT + 2, FELT_B + cushionPad);
-      c.lineTo(FELT_X + CORNER_CUT - 8, FELT_B + cushionPad);
-      c.closePath();
-      c.fill();
+        // Deep drop pocket well
+        const wellGrad = c.createRadialGradient(cavX, cavY, cavR * 0.15, cavX, cavY, cavR);
+        wellGrad.addColorStop(0, '#010203');
+        wellGrad.addColorStop(0.68, '#070A0E');
+        wellGrad.addColorStop(1, '#1A110B');
+        c.fillStyle = wellGrad;
+        c.beginPath();
+        c.arc(cavX, cavY, cavR, 0, Math.PI * 2);
+        c.fill();
 
-      c.beginPath();
-      c.moveTo(MID_X + SIDE_CUT, FELT_B);
-      c.lineTo(FELT_R - CORNER_CUT, FELT_B);
-      c.lineTo(FELT_R - CORNER_CUT + 8, FELT_B + cushionPad);
-      c.lineTo(MID_X + SIDE_CUT - 2, FELT_B + cushionPad);
-      c.closePath();
-      c.fill();
+        // Subtle curved slate drop shadow lip entering the pocket mouth
+        if (p.kind === 'side') {
+          const sy = p.y < MID_Y ? FELT_Y : FELT_B;
+          const dir = p.y < MID_Y ? -1 : 1;
+          c.fillStyle = '#070B0E';
+          c.beginPath();
+          c.moveTo(MID_X - SIDE_CUT + 1, sy);
+          c.quadraticCurveTo(MID_X, sy + dir * -10, MID_X + SIDE_CUT - 1, sy);
+          c.lineTo(MID_X + SIDE_CUT - 5, sy + dir * 12);
+          c.quadraticCurveTo(MID_X, sy + dir * 19, MID_X - SIDE_CUT + 5, sy + dir * 12);
+          c.closePath();
+          c.fill();
+        }
+      }
 
-      c.beginPath();
-      c.moveTo(FELT_X - cushionPad, FELT_Y + CORNER_CUT - 8);
-      c.lineTo(FELT_X, FELT_Y + CORNER_CUT);
-      c.lineTo(FELT_X, FELT_B - CORNER_CUT);
-      c.lineTo(FELT_X - cushionPad, FELT_B - CORNER_CUT + 8);
-      c.closePath();
-      c.fill();
+      // Soft recessed mouth shadow for all 6 pockets fading gently onto the emerald felt
+      for (const p of POCKETS) {
+        const sx = p.kind === 'side' ? MID_X : p.x < MID_X ? FELT_X + 6 : FELT_R - 6;
+        const sy = p.kind === 'side' ? (p.y < MID_Y ? FELT_Y + 2 : FELT_B - 2) : p.y < MID_Y ? FELT_Y + 6 : FELT_B - 6;
+        const sr = p.kind === 'side' ? 24 : 26;
+        const mouthGrad = c.createRadialGradient(sx, sy, 4, sx, sy, sr);
+        mouthGrad.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
+        mouthGrad.addColorStop(0.55, 'rgba(0, 0, 0, 0.22)');
+        mouthGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        c.fillStyle = mouthGrad;
+        c.beginPath();
+        c.arc(sx, sy, sr, 0, Math.PI * 2);
+        c.fill();
+      }
 
-      c.beginPath();
-      c.moveTo(FELT_R, FELT_Y + CORNER_CUT);
-      c.lineTo(FELT_R + cushionPad, FELT_Y + CORNER_CUT - 8);
-      c.lineTo(FELT_R + cushionPad, FELT_B - CORNER_CUT + 8);
-      c.lineTo(FELT_R, FELT_B - CORNER_CUT);
-      c.closePath();
-      c.fill();
+      // Angled Rubber Cushion Rails with rounded jaw noses framing each recessed pocket
+      const drawRailSegment = (pts: [number, number][], shadowFrom: [number, number], shadowTo: [number, number]) => {
+        c.fillStyle = '#0D4E30';
+        c.beginPath();
+        c.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) {
+          c.lineTo(pts[i][0], pts[i][1]);
+        }
+        c.closePath();
+        c.fill();
 
-      // Subtle inner cushion shadow on felt
-      c.strokeStyle = 'rgba(0, 0, 0, 0.36)';
-      c.lineWidth = 4;
-      c.strokeRect(FELT_X + 1, FELT_Y + 1, FELT_W - 2, FELT_H - 2);
+        // Subtle cushion nose highlight facing the playing surface
+        c.strokeStyle = 'rgba(134, 239, 172, 0.16)';
+        c.lineWidth = 1.2;
+        c.beginPath();
+        c.moveTo(shadowFrom[0], shadowFrom[1]);
+        c.lineTo(shadowTo[0], shadowTo[1]);
+        c.stroke();
+
+        // Segmented inner cushion drop shadow (stops cleanly before pocket jaws)
+        c.strokeStyle = 'rgba(0, 0, 0, 0.34)';
+        c.lineWidth = 3.5;
+        c.beginPath();
+        c.moveTo(shadowFrom[0], shadowFrom[1]);
+        c.lineTo(shadowTo[0], shadowTo[1]);
+        c.stroke();
+      };
+
+      // Top-left cushion
+      drawRailSegment(
+        [
+          [FELT_X + CORNER_CUT - 10, FELT_Y - cushionPad],
+          [MID_X - SIDE_CUT + 7, FELT_Y - cushionPad],
+          [MID_X - SIDE_CUT + 3, FELT_Y - 2],
+          [MID_X - SIDE_CUT, FELT_Y],
+          [FELT_X + CORNER_CUT, FELT_Y],
+        ],
+        [FELT_X + CORNER_CUT, FELT_Y + 1],
+        [MID_X - SIDE_CUT, FELT_Y + 1]
+      );
+
+      // Top-right cushion
+      drawRailSegment(
+        [
+          [MID_X + SIDE_CUT - 7, FELT_Y - cushionPad],
+          [FELT_R - CORNER_CUT + 10, FELT_Y - cushionPad],
+          [FELT_R - CORNER_CUT, FELT_Y],
+          [MID_X + SIDE_CUT, FELT_Y],
+          [MID_X + SIDE_CUT - 3, FELT_Y - 2],
+        ],
+        [MID_X + SIDE_CUT, FELT_Y + 1],
+        [FELT_R - CORNER_CUT, FELT_Y + 1]
+      );
+
+      // Bottom-left cushion
+      drawRailSegment(
+        [
+          [FELT_X + CORNER_CUT, FELT_B],
+          [MID_X - SIDE_CUT, FELT_B],
+          [MID_X - SIDE_CUT + 3, FELT_B + 2],
+          [MID_X - SIDE_CUT + 7, FELT_B + cushionPad],
+          [FELT_X + CORNER_CUT - 10, FELT_B + cushionPad],
+        ],
+        [FELT_X + CORNER_CUT, FELT_B - 1],
+        [MID_X - SIDE_CUT, FELT_B - 1]
+      );
+
+      // Bottom-right cushion
+      drawRailSegment(
+        [
+          [MID_X + SIDE_CUT, FELT_B],
+          [FELT_R - CORNER_CUT, FELT_B],
+          [FELT_R - CORNER_CUT + 10, FELT_B + cushionPad],
+          [MID_X + SIDE_CUT - 7, FELT_B + cushionPad],
+          [MID_X + SIDE_CUT - 3, FELT_B + 2],
+        ],
+        [MID_X + SIDE_CUT, FELT_B - 1],
+        [FELT_R - CORNER_CUT, FELT_B - 1]
+      );
+
+      // Left cushion
+      drawRailSegment(
+        [
+          [FELT_X - cushionPad, FELT_Y + CORNER_CUT - 10],
+          [FELT_X, FELT_Y + CORNER_CUT],
+          [FELT_X, FELT_B - CORNER_CUT],
+          [FELT_X - cushionPad, FELT_B - CORNER_CUT + 10],
+        ],
+        [FELT_X + 1, FELT_Y + CORNER_CUT],
+        [FELT_X + 1, FELT_B - CORNER_CUT]
+      );
+
+      // Right cushion
+      drawRailSegment(
+        [
+          [FELT_R, FELT_Y + CORNER_CUT],
+          [FELT_R + cushionPad, FELT_Y + CORNER_CUT - 10],
+          [FELT_R + cushionPad, FELT_B - CORNER_CUT + 10],
+          [FELT_R, FELT_B - CORNER_CUT],
+        ],
+        [FELT_R - 1, FELT_Y + CORNER_CUT],
+        [FELT_R - 1, FELT_B - CORNER_CUT]
+      );
 
       // Table Markings: Snooker Baulk Line + "D" + 6 Color Spots OR Pool Headstring + Foot Spot
       if (isSnooker) {
@@ -2785,20 +2891,11 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         c.fill();
       }
 
-      // 6 Leather & Recessed Drop Pockets
-      for (const p of POCKETS) {
-        c.fillStyle = '#2B160A';
+      // Subtle rounded rubber jaw nose caps at every pocket opening
+      c.fillStyle = '#0B4329';
+      for (const jaw of JAW_BUMPERS) {
         c.beginPath();
-        c.arc(p.x, p.y, p.r + 3.5, 0, Math.PI * 2);
-        c.fill();
-
-        const pGrad = c.createRadialGradient(p.x, p.y, p.r * 0.2, p.x, p.y, p.r);
-        pGrad.addColorStop(0, '#020406');
-        pGrad.addColorStop(0.75, '#090D12');
-        pGrad.addColorStop(1, '#181E27');
-        c.fillStyle = pGrad;
-        c.beginPath();
-        c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        c.arc(jaw.x, jaw.y, jaw.r * 0.9, 0, Math.PI * 2);
         c.fill();
       }
 
