@@ -4771,9 +4771,9 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
   };
 
   return (
-    <div className="flex flex-col gap-3 text-slate-100">
+    <div className="flex flex-col gap-2 text-slate-100">
       {/* Top Compact Scoreboard & Remaining Balls Bar */}
-      <header className="rounded-2xl bg-[#111820] border border-slate-800/90 px-4 py-2.5 shadow-lg flex flex-wrap items-center justify-between gap-3">
+      <header className="rounded-2xl bg-[#111820] border border-slate-800/90 px-3.5 py-2 shadow-lg flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-2">
             <h1 className="font-display text-lg sm:text-xl font-bold text-slate-50 tracking-wide whitespace-nowrap">
@@ -5402,8 +5402,8 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         );
       })()}
 
-      {/* Center Extra-Wide Table Stage */}
-      <section className="rounded-2xl bg-[#111820] border border-slate-800/90 p-3 sm:p-4 shadow-[0_20px_50px_rgba(0,0,0,0.45)] flex flex-col gap-2.5">
+      {/* Center Extra-Wide Table Stage with Unified Right Control Rail */}
+      <section className="rounded-2xl bg-[#111820] border border-slate-800/90 p-2.5 sm:p-3 shadow-[0_20px_50px_rgba(0,0,0,0.45)] flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-300 min-w-0">
             {(mode === 'vs-ai' || mode === 'snooker') && (
@@ -5433,8 +5433,8 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           </div>
         </div>
 
-        <div className="grid grid-cols-[1fr_54px] sm:grid-cols-[1fr_68px] gap-2.5 sm:gap-3 items-stretch">
-          <div className="relative w-full aspect-[920/520] rounded-xl overflow-hidden bg-[#080C10] border border-slate-800 shadow-[inset_0_0_40px_rgba(0,0,0,0.65)]">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_228px] gap-2.5 sm:gap-3 items-stretch">
+          <div className="relative w-full aspect-[920/520] max-h-[calc(100vh-225px)] mx-auto rounded-xl overflow-hidden bg-[#080C10] border border-slate-800 shadow-[inset_0_0_40px_rgba(0,0,0,0.65)]">
             <canvas
               ref={canvasRef}
               width={CANVAS_W * 2}
@@ -5519,87 +5519,233 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
             )}
           </div>
 
-          {/* Vertical Pro Cue Power Gauge (Right of Table) */}
-          <div
-            ref={powerGaugeRef}
-            onPointerDown={handleGaugePointerDown}
-            onPointerMove={handleGaugePointerMove}
-            onPointerUp={handleGaugePointerUp}
-            onPointerCancel={handleGaugePointerCancel}
-            onWheel={handleGaugeWheel}
-            role="slider"
-            aria-label="右侧竖向蓄力力度条"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={displayedPower}
-            title="按住向下拖动拉杆蓄力，松手即出杆；也可用滚轮微调预设力度"
-            className={`rounded-xl bg-[#090E14] border border-slate-700/80 shadow-[inset_0_2px_14px_rgba(0,0,0,0.75)] flex flex-col items-center justify-between py-2 sm:py-2.5 px-1 sm:px-1.5 select-none touch-none transition-opacity ${
-              gaugeActive ? 'cursor-ns-resize opacity-100' : 'cursor-default opacity-45'
-            }`}
-          >
-            <div className="text-center leading-tight">
-              <div className="text-[10px] text-slate-400 tracking-wider">力度</div>
-              <div className={`font-mono-num text-xs sm:text-sm font-bold mt-0.5 ${powerTextColor}`}>
-                {displayedPower}%
-              </div>
-            </div>
-
-            <div className="flex-1 w-6 sm:w-8 my-2 relative rounded-lg bg-[#05080C] border border-slate-800/90 overflow-hidden shadow-[inset_0_0_12px_rgba(0,0,0,0.9)]">
-              {/* Rising Gradient Energy Column */}
-              <div
-                style={{ height: `${displayedPower}%` }}
-                className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-emerald-500 via-amber-400 to-rose-500 ${
-                  dragCharge === null ? 'transition-all duration-150' : ''
-                }`}
-              >
-                <div className="absolute inset-x-0 top-0 h-1.5 bg-white/60 blur-[1px]" />
-              </div>
-
-              {/* Precision Scale Ticks */}
-              {[25, 50, 75].map((tick) => (
-                <div
-                  key={tick}
-                  style={{ bottom: `${tick}%` }}
-                  className="absolute inset-x-0 border-t border-white/15 pointer-events-none flex justify-between px-0.5"
-                >
-                  <span className="w-1.5 h-px bg-white/30" />
-                  <span className="w-1.5 h-px bg-white/30" />
+          {/* Unified Right Side Control Rail: Cue Spin + Power Gauge + Lock/Strike */}
+          <aside className="flex flex-col gap-2 min-h-0">
+            <div className="flex-1 min-h-0 grid grid-cols-[1fr_64px] gap-2 items-stretch">
+              {/* Cue Tip Contact / English (Spin) Panel */}
+              <div className="rounded-xl bg-[#090E14] border border-slate-700/80 shadow-[inset_0_2px_14px_rgba(0,0,0,0.6)] p-2.5 flex flex-col items-center justify-between gap-2 min-h-0">
+                <div className="w-full flex items-center justify-between gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setTipModalOpen(true)}
+                    className="text-[11px] font-semibold text-slate-200 hover:text-emerald-300 transition-colors whitespace-nowrap"
+                  >
+                    加塞/击打点
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTipModalOpen(true)}
+                    className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition-colors whitespace-nowrap"
+                  >
+                    放大
+                  </button>
                 </div>
-              ))}
 
-              {/* Metallic / Maple Cue Slider Handle */}
+                <button
+                  type="button"
+                  onPointerDown={handleTipPadPointerDown}
+                  onPointerMove={handleTipPadPointerMove}
+                  onPointerUp={handleTipPadPointerUp}
+                  onPointerCancel={handleTipPadPointerCancel}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setTipModalOpen(true);
+                    }
+                  }}
+                  aria-label="母球击打点：轻点打开精调弹窗，长按拖动直接调整位置"
+                  title="轻点打开大球精调弹窗 · 长按拖动直接调整击打点"
+                  className={`w-[72px] h-[72px] sm:w-[82px] sm:h-[82px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFFFFF_0%,#E2E8F0_65%,#94A3B8_100%)] border-2 shadow-[0_6px_16px_rgba(0,0,0,0.5)] relative shrink-0 touch-none select-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 group ${
+                    tipScrubbing
+                      ? 'border-emerald-400 scale-105 ring-4 ring-emerald-500/30 cursor-grabbing'
+                      : 'border-slate-600 hover:border-emerald-400 cursor-pointer'
+                  }`}
+                >
+                  <div className="absolute inset-y-2 left-1/2 w-px bg-slate-400/50 pointer-events-none" />
+                  <div className="absolute inset-x-2 top-1/2 h-px bg-slate-400/50 pointer-events-none" />
+                  <span
+                    className={`absolute w-3.5 h-3.5 rounded-full bg-rose-600 border-[1.5px] border-white shadow-sm -translate-x-1/2 -translate-y-1/2 pointer-events-none transition-transform ${
+                      tipScrubbing ? 'scale-125' : ''
+                    }`}
+                    style={{
+                      left: `${(tipOffset.x * 0.5 + 0.5) * 100}%`,
+                      top: `${(-tipOffset.y * 0.5 + 0.5) * 100}%`,
+                    }}
+                  />
+                  <span className="absolute inset-0 rounded-full ring-0 group-hover:ring-2 ring-emerald-400/40 transition-all pointer-events-none" />
+                </button>
+
+                <span className="text-[11px] text-emerald-400 font-medium text-center truncate w-full">
+                  {spinLabel}
+                </span>
+
+                <div className="w-full grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setTipOffset({ x: 0, y: 0.62 })}
+                    className={`py-1 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap ${
+                      tipOffset.y > 0.4 && Math.abs(tipOffset.x) < 0.2
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[#17202A] text-slate-300 hover:bg-[#1E2A36]'
+                    }`}
+                  >
+                    高杆
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTipOffset({ x: 0, y: -0.65 })}
+                    className={`py-1 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap ${
+                      tipOffset.y < -0.4 && Math.abs(tipOffset.x) < 0.2
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[#17202A] text-slate-300 hover:bg-[#1E2A36]'
+                    }`}
+                  >
+                    低杆
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTipOffset({ x: -0.6, y: 0 })}
+                    className={`py-1 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap ${
+                      tipOffset.x < -0.4 && Math.abs(tipOffset.y) < 0.2
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[#17202A] text-slate-300 hover:bg-[#1E2A36]'
+                    }`}
+                  >
+                    左塞
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTipOffset({ x: 0.6, y: 0 })}
+                    className={`py-1 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap ${
+                      tipOffset.x > 0.4 && Math.abs(tipOffset.y) < 0.2
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[#17202A] text-slate-300 hover:bg-[#1E2A36]'
+                    }`}
+                  >
+                    右塞
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTipOffset({ x: 0, y: 0 })}
+                    className={`col-span-2 py-1 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap ${
+                      Math.hypot(tipOffset.x, tipOffset.y) < 0.15
+                        ? 'bg-emerald-600/90 text-white'
+                        : 'bg-[#17202A] text-slate-400 hover:text-slate-200 hover:bg-[#1E2A36]'
+                    }`}
+                  >
+                    中杆回正
+                  </button>
+                </div>
+              </div>
+
+              {/* Vertical Pro Cue Power Gauge */}
               <div
-                style={{
-                  bottom: `calc(${Math.max(4, Math.min(96, displayedPower))}% - 5px)`,
-                }}
-                className={`absolute inset-x-0.5 h-2.5 rounded-full border shadow-md pointer-events-none flex items-center justify-center ${
-                  dragCharge !== null
-                    ? 'bg-amber-100 border-white shadow-[0_0_10px_rgba(52,211,153,0.8)]'
-                    : 'bg-slate-200/90 border-slate-400 transition-all duration-150'
+                ref={powerGaugeRef}
+                onPointerDown={handleGaugePointerDown}
+                onPointerMove={handleGaugePointerMove}
+                onPointerUp={handleGaugePointerUp}
+                onPointerCancel={handleGaugePointerCancel}
+                onWheel={handleGaugeWheel}
+                role="slider"
+                aria-label="右侧竖向蓄力力度条"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={displayedPower}
+                title="按住向下拖动拉杆蓄力；也可用滚轮或 ↑↓/WS 键盘微调力度"
+                className={`rounded-xl bg-[#090E14] border border-slate-700/80 shadow-[inset_0_2px_14px_rgba(0,0,0,0.75)] flex flex-col items-center justify-between py-2 px-1 select-none touch-none transition-opacity ${
+                  gaugeActive ? 'cursor-ns-resize opacity-100' : 'cursor-default opacity-45'
                 }`}
               >
-                <span className="w-3 h-0.5 rounded-full bg-slate-700" />
+                <div className="text-center leading-tight">
+                  <div className="text-[10px] text-slate-400 tracking-wider">力度</div>
+                  <div className={`font-mono-num text-xs font-bold mt-0.5 ${powerTextColor}`}>
+                    {displayedPower}%
+                  </div>
+                </div>
+
+                <div className="flex-1 w-7 my-1.5 relative rounded-lg bg-[#05080C] border border-slate-800/90 overflow-hidden shadow-[inset_0_0_12px_rgba(0,0,0,0.9)]">
+                  <div
+                    style={{ height: `${displayedPower}%` }}
+                    className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-emerald-500 via-amber-400 to-rose-500 ${
+                      dragCharge === null ? 'transition-all duration-150' : ''
+                    }`}
+                  >
+                    <div className="absolute inset-x-0 top-0 h-1.5 bg-white/60 blur-[1px]" />
+                  </div>
+
+                  {[25, 50, 75].map((tick) => (
+                    <div
+                      key={tick}
+                      style={{ bottom: `${tick}%` }}
+                      className="absolute inset-x-0 border-t border-white/15 pointer-events-none flex justify-between px-0.5"
+                    >
+                      <span className="w-1.5 h-px bg-white/30" />
+                      <span className="w-1.5 h-px bg-white/30" />
+                    </div>
+                  ))}
+
+                  <div
+                    style={{
+                      bottom: `calc(${Math.max(4, Math.min(96, displayedPower))}% - 5px)`,
+                    }}
+                    className={`absolute inset-x-0.5 h-2.5 rounded-full border shadow-md pointer-events-none flex items-center justify-center ${
+                      dragCharge !== null
+                        ? 'bg-amber-100 border-white shadow-[0_0_10px_rgba(52,211,153,0.8)]'
+                        : 'bg-slate-200/90 border-slate-400 transition-all duration-150'
+                    }`}
+                  >
+                    <span className="w-3 h-0.5 rounded-full bg-slate-700" />
+                  </div>
+                </div>
+
+                <span
+                  className={`text-[10px] font-medium tracking-wide whitespace-nowrap ${
+                    dragCharge !== null ? 'text-emerald-300' : 'text-slate-400'
+                  }`}
+                >
+                  {dragCharge !== null
+                    ? mode === 'solo' || mode === 'drills'
+                      ? '松手定力'
+                      : '松手出杆'
+                    : mode === 'solo' || mode === 'drills'
+                      ? '拖动调力'
+                      : '下拉蓄力'}
+                </span>
               </div>
             </div>
 
-            <span
-              className={`text-[10px] font-medium tracking-wide whitespace-nowrap ${
-                dragCharge !== null ? 'text-emerald-300' : 'text-slate-400'
-              }`}
-            >
-              {dragCharge !== null
-                ? mode === 'solo' || mode === 'drills'
-                  ? '松手定力'
-                  : '松手出杆'
-                : mode === 'solo' || mode === 'drills'
-                  ? '拖动调力'
-                  : '下拉蓄力'}
-            </span>
-          </div>
+            {/* Compact Lock & Confirm Strike Actions */}
+            <div className="flex flex-col gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={toggleAimLock}
+                disabled={phase !== 'aiming' || turn !== 'player'}
+                className={`h-8 px-3 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                  aimLocked
+                    ? 'bg-amber-500/20 border-amber-500/50 text-amber-300 hover:bg-amber-500/30'
+                    : 'bg-[#17202A] border-slate-700 text-slate-300 hover:bg-[#1E2A36]'
+                }`}
+                title="锁定或解锁瞄准角度 (快捷键 L)"
+              >
+                {aimLocked ? '已锁定方向 (L)' : '锁定方向 (L)'}
+              </button>
+              <button
+                type="button"
+                onClick={handleManualStrike}
+                disabled={phase !== 'aiming' || turn !== 'player'}
+                className="h-9 px-3 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-medium hover:bg-emerald-500 disabled:opacity-35 disabled:pointer-events-none transition-colors shadow-sm whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              >
+                {mode === 'solo' || mode === 'drills'
+                  ? `确认击球 (${powerSlider}%)`
+                  : `按设定击球 (${powerSlider}%)`}
+              </button>
+            </div>
+          </aside>
         </div>
 
-        <div className="flex items-center justify-between gap-3 text-[11px] sm:text-xs text-slate-400">
-          <span>
+        {/* Single-Line Compact Footer: Hint + Rules + Shortcuts */}
+        <div className="flex items-center justify-between gap-3 text-[11px] text-slate-400 flex-wrap pt-0.5">
+          <span className="truncate">
             {phase === 'placing-cue'
               ? mode === 'snooker'
                 ? '白球洗袋/争黑：请在左侧 D 形开球区内点击空位放置白球'
@@ -5607,219 +5753,27 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
                   ? '开球犯规：请在开球线左侧（绿色区域）点击空位放置线后自由球'
                   : '在绿色台面上点击任意空位放置自由球'
               : mode === 'solo' || mode === 'drills'
-                ? '练习模式：拖动球杆或力度条仅调力并锁定方向，松手不出杆 · 调好后点击「确认击球」出杆'
-                : '向后拖动球杆蓄力，推回起点 / Esc / 右键取消 · 绿虚线预演母球分离 · 红叉虚环标记禁击球'}
+                ? '练习模式：拖杆/力度条仅调力并锁方向，调好后按 Space 或点「确认击球」出杆'
+                : '拖杆蓄力出杆 · 红叉虚环标记禁击球 · 绿虚线预演母球分离'}
           </span>
-          {aimLocked && (
-            <span className="text-amber-300 font-medium shrink-0">瞄准方向已锁定 (L 解锁)</span>
-          )}
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {aimLocked && (
+              <span className="text-amber-300 font-medium">方向已锁定</span>
+            )}
+            <span className="hidden sm:inline text-slate-500">
+              {mode === 'vs-ai'
+                ? '开球不定花 · 双色同进保持开放 · 清台后黑8任意袋获胜'
+                : mode === 'snooker'
+                  ? '红1彩2–7交替 · 清红前彩球复位 · 犯规罚4–7分 · 平分争黑'
+                  : mode === 'drills'
+                    ? '限杆清完目标球 · 勿进障碍球 · Z 撤销'
+                    : '清空1–7及9–15后进黑8 · Z 无限撤销'}
+            </span>
+            <span className="text-slate-500">·</span>
+            <span className="text-slate-400">L 锁方向 · G 辅助线 · ↑↓/WS 调力 · Space 击球</span>
+          </div>
         </div>
       </section>
-
-      {/* Bottom Streamlined 3-Column Control Dock */}
-      <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr_320px] gap-3 items-stretch">
-        {/* Left: Cue Tip Contact (tap to open modal, long-press/drag to adjust live) */}
-        <div className="rounded-2xl bg-[#111820] border border-slate-800/90 p-3.5 shadow-lg flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onPointerDown={handleTipPadPointerDown}
-            onPointerMove={handleTipPadPointerMove}
-            onPointerUp={handleTipPadPointerUp}
-            onPointerCancel={handleTipPadPointerCancel}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                setTipModalOpen(true);
-              }
-            }}
-            aria-label="母球击打点：轻点打开精调弹窗，长按拖动直接调整位置"
-            title="轻点打开大球精调弹窗 · 长按拖动直接调整击打点"
-            className={`w-14 h-14 rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFFFFF_0%,#E2E8F0_65%,#94A3B8_100%)] border-2 shadow-[0_6px_14px_rgba(0,0,0,0.45)] relative shrink-0 touch-none select-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 group ${
-              tipScrubbing
-                ? 'border-emerald-400 scale-105 ring-4 ring-emerald-500/30 cursor-grabbing'
-                : 'border-slate-600 hover:border-emerald-400 cursor-pointer'
-            }`}
-          >
-            <div className="absolute inset-y-1.5 left-1/2 w-px bg-slate-400/50 pointer-events-none" />
-            <div className="absolute inset-x-1.5 top-1/2 h-px bg-slate-400/50 pointer-events-none" />
-            <span
-              className={`absolute w-3 h-3 rounded-full bg-rose-600 border-[1.5px] border-white shadow-sm -translate-x-1/2 -translate-y-1/2 pointer-events-none transition-transform ${
-                tipScrubbing ? 'scale-125' : ''
-              }`}
-              style={{
-                left: `${(tipOffset.x * 0.5 + 0.5) * 100}%`,
-                top: `${(-tipOffset.y * 0.5 + 0.5) * 100}%`,
-              }}
-            />
-            <span className="absolute inset-0 rounded-full ring-0 group-hover:ring-2 ring-emerald-400/40 transition-all pointer-events-none" />
-          </button>
-
-          <div className="flex-1 min-w-0 flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setTipModalOpen(true)}
-                className="text-xs font-semibold text-slate-200 hover:text-emerald-300 transition-colors whitespace-nowrap"
-              >
-                母球击打点
-              </button>
-              <span className="text-[11px] text-emerald-400 font-medium truncate">{spinLabel}</span>
-            </div>
-            <div className="grid grid-cols-4 gap-1">
-              <button
-                type="button"
-                onClick={() => setTipOffset({ x: 0, y: 0.62 })}
-                className={`py-1 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap ${
-                  tipOffset.y > 0.4 && Math.abs(tipOffset.x) < 0.2
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-[#17202A] text-slate-300 hover:bg-[#1E2A36]'
-                }`}
-              >
-                高杆
-              </button>
-              <button
-                type="button"
-                onClick={() => setTipOffset({ x: 0, y: 0 })}
-                className={`py-1 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap ${
-                  Math.hypot(tipOffset.x, tipOffset.y) < 0.15
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-[#17202A] text-slate-300 hover:bg-[#1E2A36]'
-                }`}
-              >
-                中杆
-              </button>
-              <button
-                type="button"
-                onClick={() => setTipOffset({ x: 0, y: -0.65 })}
-                className={`py-1 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap ${
-                  tipOffset.y < -0.4 && Math.abs(tipOffset.x) < 0.2
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-[#17202A] text-slate-300 hover:bg-[#1E2A36]'
-                }`}
-              >
-                低杆
-              </button>
-              <button
-                type="button"
-                onClick={() => setTipOffset({ x: 0, y: 0 })}
-                className="py-1 rounded-lg text-[11px] font-medium bg-[#17202A] text-slate-400 hover:text-slate-200 hover:bg-[#1E2A36] transition-colors whitespace-nowrap"
-              >
-                回正
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Middle: Mode Quick Rules & Controls */}
-        <div className="rounded-2xl bg-[#111820] border border-slate-800/90 p-3.5 shadow-lg flex flex-col justify-center gap-2">
-          <div className="flex flex-col gap-1.5 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-slate-200">
-                {mode === 'vs-ai'
-                  ? '中式黑 8 规则速览'
-                  : mode === 'snooker'
-                    ? '斯诺克规则速览'
-                    : mode === 'drills'
-                      ? '残局特训说明'
-                      : '单人清台说明'}
-              </span>
-              <span className="text-[11px] text-slate-400">L 锁方向 · G 辅助线 · ↑↓/WS 调力 · Space 击球</span>
-            </div>
-            <div className="flex flex-wrap gap-1.5 text-[11px] text-slate-300">
-              {mode === 'vs-ai' ? (
-                <>
-                  <span className="px-2 py-0.5 rounded-md bg-[#0B1016] border border-slate-800">
-                    开球需进袋或4球碰库
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#0B1016] border border-slate-800">
-                    开球进黑8摆回不判负
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#0B1016] border border-slate-800">
-                    开球进袋不定花
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#0B1016] border border-slate-800">
-                    双色同进保持开放
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#0B1016] border border-slate-800">
-                    清台后黑8任意袋获胜
-                  </span>
-                </>
-              ) : mode === 'snooker' ? (
-                <>
-                  <span className="px-2 py-0.5 rounded-md bg-[#0B1016] border border-slate-800">
-                    红1分与彩2–7分交替击打
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#0B1016] border border-slate-800">
-                    清红前彩球进袋即复位
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#0B1016] border border-slate-800">
-                    红球清完按黄绿棕蓝粉黑清彩
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#0B1016] border border-slate-800">
-                    犯规罚4–7分 · 仅洗袋D区摆球 · 平分争黑
-                  </span>
-                </>
-              ) : mode === 'drills' ? (
-                <>
-                  <span className="px-2 py-0.5 rounded-md bg-[#0B1016] border border-slate-800">
-                    在限定杆数内打进全部目标球
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#0B1016] border border-slate-800">
-                    误进障碍球或洗袋无法过关
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#0B1016] border border-slate-800">
-                    推荐按 G 超长辅助线 · Z 撤销重练
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="px-2 py-0.5 rounded-md bg-[#0B1016] border border-slate-800">
-                    清空1–7及9–15后打进黑8
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#0B1016] border border-slate-800">
-                    提前进黑8自动摆回置球点
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#0B1016] border border-slate-800">
-                    支持无限撤销重试 (快捷键 Z)
-                  </span>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Quick Lock & Strike */}
-        <div className="rounded-2xl bg-[#111820] border border-slate-800/90 p-3.5 shadow-lg flex flex-col justify-between gap-2">
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={toggleAimLock}
-              disabled={phase !== 'aiming' || turn !== 'player'}
-              className={`h-10 px-3 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
-                aimLocked
-                  ? 'bg-amber-500/20 border-amber-500/50 text-amber-300 hover:bg-amber-500/30'
-                  : 'bg-[#17202A] border-slate-700 text-slate-300 hover:bg-[#1E2A36]'
-              }`}
-              title="锁定或解锁瞄准角度 (快捷键 L)"
-            >
-              {aimLocked ? '已锁定方向' : '锁定方向 (L)'}
-            </button>
-            <button
-              type="button"
-              onClick={handleManualStrike}
-              disabled={phase !== 'aiming' || turn !== 'player'}
-              className="flex-1 h-10 px-4 rounded-xl bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-500 disabled:opacity-35 disabled:pointer-events-none transition-colors shadow-sm whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-            >
-              {mode === 'solo' || mode === 'drills'
-                ? `确认击球 (${powerSlider}%) · Space`
-                : `按设定力度击球 (${powerSlider}%)`}
-            </button>
-          </div>
-          <p className="text-[11px] text-slate-400 text-center">
-            可在球桌右侧直接下拉力度条出杆，或滚轮微调力度
-          </p>
-        </div>
-      </div>
 
       {/* Large Precision Cue-Ball Strike Point Modal */}
       {tipModalOpen && (
