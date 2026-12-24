@@ -3077,7 +3077,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         cue.wy = 0;
         cue.wz = 0;
         cue.pocketed = false;
-        sim.mustHitPastHeadstring = !isSnooker && sim.cuePlaceBehindLine;
+        sim.mustHitPastHeadstring = !isSnooker && !sim.isBreakShot && sim.cuePlaceBehindLine;
         sim.cuePlaceBehindLine = false;
         sim.simRevision += 1;
         cuePredCacheRef.current = null;
@@ -3086,21 +3086,52 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         setPhase('aiming');
         const playerNowOnEight = isPlayerOnEightNow(sim);
         setStatusBanner(
-          isSnooker
-            ? `白球已在 D 区放好，当前目标：${getSnookerTargetLabel(sim.snookerTarget)}`
-            : sim.mustHitPastHeadstring
-              ? '白球已放好（需先击打线外目标球），拖动球杆蓄力击球'
-              : playerNowOnEight
-                ? '白球已放好，合法打进黑8任意袋口即可获胜'
-                : '白球已放好，拖动球杆蓄力击球'
+          sim.isBreakShot
+            ? isSnooker
+              ? '白球已在 D 区放好，请先击打红球开球'
+              : sim.mode === 'vs-ai'
+                ? '白球已放好，开球需有球入袋或至少 4 颗目标球碰库'
+                : '白球已放好，拖动球杆蓄力开球'
+            : isSnooker
+              ? `白球已在 D 区放好，当前目标：${getSnookerTargetLabel(sim.snookerTarget)}`
+              : sim.mustHitPastHeadstring
+                ? '白球已放好（需先击打线外目标球），拖动球杆蓄力击球'
+                : playerNowOnEight
+                  ? '白球已放好，合法打进黑8任意袋口即可获胜'
+                  : '白球已放好，拖动球杆蓄力击球'
         );
       }
       return;
     }
 
     if (sim.phase === 'aiming' && sim.turn === 'player') {
-      e.currentTarget.setPointerCapture(e.pointerId);
       const cue = sim.balls[0];
+      const ballR = getBallR(sim.mode);
+      if (
+        sim.isBreakShot &&
+        sim.mode !== 'drills' &&
+        !cue.pocketed &&
+        Math.hypot(lx - cue.x, ly - cue.y) <= ballR + 10
+      ) {
+        const behindLine = sim.mode !== 'snooker';
+        sim.cuePlaceBehindLine = behindLine;
+        sim.aimLocked = false;
+        sim.isDragging = false;
+        sim.pullRatio = 0;
+        sim.phase = 'placing-cue';
+        sim.needsRedraw = true;
+        setCuePlaceBehindLine(behindLine);
+        setAimLocked(false);
+        setDragCharge(null);
+        setPhase('placing-cue');
+        setStatusBanner(
+          sim.mode === 'snooker'
+            ? '开球摆球：点击 D 区内任意空位放置白球'
+            : '开球摆球：点击开球线后任意空位放置白球'
+        );
+        return;
+      }
+      e.currentTarget.setPointerCapture(e.pointerId);
       if (!sim.aimLocked) {
         sim.aimAngle = Math.atan2(ly - cue.y, lx - cue.x);
       }
@@ -3724,6 +3755,34 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {phase === 'aiming' && turn === 'player' && shotCount === 0 && mode !== 'drills' && (
+              <button
+                type="button"
+                onClick={() => {
+                  const sim = simRef.current;
+                  if (sim.phase !== 'aiming' || sim.turn !== 'player' || !sim.isBreakShot) return;
+                  const behindLine = sim.mode !== 'snooker';
+                  sim.cuePlaceBehindLine = behindLine;
+                  sim.aimLocked = false;
+                  sim.isDragging = false;
+                  sim.pullRatio = 0;
+                  sim.phase = 'placing-cue';
+                  sim.needsRedraw = true;
+                  setCuePlaceBehindLine(behindLine);
+                  setAimLocked(false);
+                  setDragCharge(null);
+                  setPhase('placing-cue');
+                  setStatusBanner(
+                    sim.mode === 'snooker'
+                      ? '开球摆球：点击 D 区内任意空位放置白球'
+                      : '开球摆球：点击开球线后任意空位放置白球'
+                  );
+                }}
+                className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 hover:bg-emerald-500/25 transition-colors whitespace-nowrap"
+              >
+                摆白球
+              </button>
+            )}
             {dragCharge !== null && (
               <span className="font-mono-num text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                 蓄力 {dragCharge}%
