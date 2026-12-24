@@ -1987,16 +1987,30 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      // Directional drop shadow from overhead championship table lamp
-      const lightOffsetX = (x - MID_X) * 0.012 + 2.2;
-      const lightOffsetY = (y - (FELT_Y + FELT_H / 2)) * 0.012 + 3.0;
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
+      // Directional drop shadow + tight contact AO from overhead championship table lamp
+      const relX = (x - MID_X) / (FELT_W * 0.5);
+      const relY = (y - MID_Y) / (FELT_H * 0.5);
+      const lightOffsetX = relX * 4.5 + 1.8;
+      const lightOffsetY = relY * 3.0 + 2.6;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
       ctx.beginPath();
       ctx.ellipse(
         x + lightOffsetX * scale,
         y + lightOffsetY * scale,
-        r * 0.98,
-        r * 0.9,
+        r * 1.02,
+        r * 0.94,
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
+      ctx.beginPath();
+      ctx.ellipse(
+        x + 0.8 * scale,
+        y + 1.4 * scale,
+        r * 0.86,
+        r * 0.78,
         0,
         0,
         Math.PI * 2
@@ -2072,21 +2086,78 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         );
       }
 
-      // Glossy phenolic studio lighting & crisp rim highlight
-      const grad = ctx.createRadialGradient(
-        x - r * 0.36,
-        y - r * 0.38,
-        r * 0.06,
-        x,
-        y,
-        r
+      // Glossy phenolic resin studio lighting & multi-layer specular reflections
+      const specX = x - r * (0.28 + relX * 0.14);
+      const specY = y - r * (0.34 + relY * 0.1);
+
+      // 1. Base spherical shading aligned with the overhead championship lamp
+      const baseGrad = ctx.createRadialGradient(
+        specX,
+        specY,
+        r * 0.04,
+        x + r * relX * 0.08,
+        y + r * relY * 0.06,
+        r * 1.04
       );
-      grad.addColorStop(0, 'rgba(255,255,255,0.68)');
-      grad.addColorStop(0.24, 'rgba(255,255,255,0.14)');
-      grad.addColorStop(0.68, 'rgba(0,0,0,0)');
-      grad.addColorStop(1, 'rgba(0,0,0,0.44)');
-      ctx.fillStyle = grad;
+      baseGrad.addColorStop(0, 'rgba(255,255,255,0.42)');
+      baseGrad.addColorStop(0.28, 'rgba(255,255,255,0.08)');
+      baseGrad.addColorStop(0.62, 'rgba(0,0,0,0)');
+      baseGrad.addColorStop(0.86, 'rgba(0,0,0,0.28)');
+      baseGrad.addColorStop(1, 'rgba(0,0,0,0.52)');
+      ctx.fillStyle = baseGrad;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
+
+      // 2. Green baize bounce light reflected onto the lower curved belly of the sphere
+      const bounceGrad = ctx.createRadialGradient(
+        x + r * 0.1,
+        y + r * 0.88,
+        r * 0.05,
+        x + r * 0.08,
+        y + r * 0.72,
+        r * 0.7
+      );
+      bounceGrad.addColorStop(0, 'rgba(52, 190, 126, 0.24)');
+      bounceGrad.addColorStop(0.55, 'rgba(34, 139, 94, 0.08)');
+      bounceGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = bounceGrad;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+
+      // 3. Soft overhead light-box reflection (classic curved pool lamp canopy sheen)
+      const lampAngle = Math.atan2(y - specY, x - specX) + Math.PI * 0.5;
+      ctx.save();
+      ctx.translate(specX, specY);
+      ctx.rotate(lampAngle);
+      const canopyGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.34);
+      canopyGrad.addColorStop(0, 'rgba(255,255,255,0.72)');
+      canopyGrad.addColorStop(0.55, 'rgba(255,255,255,0.28)');
+      canopyGrad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = canopyGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 0.34, r * 0.18, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 4. Crisp clear-coat pinpoint glint inside the primary specular core
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.05, -r * 0.03, r * 0.14, r * 0.08, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 5. Secondary cool fill reflection on the opposite lower rim
+      const fillSpecX = x + r * (0.48 - relX * 0.08);
+      const fillSpecY = y + r * (0.46 - relY * 0.06);
+      const fillGrad = ctx.createRadialGradient(fillSpecX, fillSpecY, 0, fillSpecX, fillSpecY, r * 0.26);
+      fillGrad.addColorStop(0, 'rgba(226, 240, 255, 0.28)');
+      fillGrad.addColorStop(1, 'rgba(226, 240, 255, 0)');
+      ctx.fillStyle = fillGrad;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+
+      // 6. Subtle Fresnel clear-coat rim around upper-left edge
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+      ctx.lineWidth = Math.max(0.8, r * 0.06);
+      ctx.beginPath();
+      ctx.arc(x, y, r - ctx.lineWidth * 0.5, Math.PI * 0.92, Math.PI * 1.72);
+      ctx.stroke();
 
       ctx.restore();
       ctx.restore();
