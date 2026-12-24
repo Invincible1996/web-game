@@ -42,14 +42,14 @@ export const CueTipModal: React.FC<CueTipModalProps> = ({
       aria-modal="true"
       aria-label="精细选择母球击打部位"
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-[#05080C]/55 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#04060A]/62 backdrop-blur-sm flex items-center justify-center p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl rounded-3xl bg-[#111820] border border-slate-700/90 shadow-[0_24px_70px_rgba(0,0,0,0.72)] overflow-hidden"
+        className="w-full max-w-xl rounded-3xl obsidian-glass border border-white/15 shadow-[0_30px_80px_rgba(0,0,0,0.75)] overflow-hidden"
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-800 bg-[#0D141C]">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10 bg-white/[0.02]">
           <div className="flex items-center gap-2.5">
             <h2 className="text-sm sm:text-base font-bold text-slate-100">母球击打部位精调</h2>
             <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium">
@@ -124,7 +124,7 @@ export const CueTipModal: React.FC<CueTipModalProps> = ({
 
           {/* Right Controls & Live Spin Telemetry */}
           <div className="flex-1 w-full flex flex-col gap-4">
-            <div className="rounded-xl bg-[#0B1016] border border-slate-800 p-3 grid grid-cols-2 gap-2 text-center">
+            <div className="rounded-2xl obsidian-well p-3 grid grid-cols-2 gap-2 text-center">
               <div>
                 <div className="text-[11px] text-slate-400">左右塞 (X)</div>
                 <div className="font-mono-num text-sm font-bold text-slate-100 mt-0.5">

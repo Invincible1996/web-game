@@ -54,14 +54,14 @@ export default function App() {
   return (
     <div
       className={`min-h-screen flex flex-col transition-colors duration-200 ${
-        isArenaDark ? 'bg-[#0B1016] text-slate-100' : 'bg-[#F6F1E7] text-[#2C241D]'
+        isArenaDark ? 'aurora-arena text-slate-100' : 'bg-[#F6F1E7] text-[#2C241D]'
       }`}
     >
       {/* Strict 3-Zone Top Bar */}
       <header
-        className={`w-full border-b backdrop-blur-sm transition-colors duration-200 ${
+        className={`w-full border-b backdrop-blur-xl transition-colors duration-200 ${
           isArenaDark
-            ? 'border-slate-800/90 bg-[#0F151D]/95'
+            ? 'border-white/[0.08] bg-[#080B10]/70 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
             : 'border-[#E3D9C7] bg-[#FCF9F3]/90'
         }`}
       >
@@ -174,9 +174,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => navigateTo('home')}
-                className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                className={`px-4 py-1.5 text-xs font-medium rounded-full transition-all whitespace-nowrap shrink-0 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
                   isArenaDark
-                    ? 'bg-slate-800 text-slate-100 hover:bg-slate-700 border border-slate-700'
+                    ? 'bg-white/[0.07] text-slate-100 hover:bg-white/[0.12] border border-white/15 backdrop-blur-md'
                     : 'bg-[#2C241D] text-white hover:bg-[#42362C]'
                 }`}
               >

@@ -30,10 +30,10 @@ export const SnookerScoreboard: React.FC<SnookerScoreboardProps> = ({
   return (
     <section
       aria-label="斯诺克实时记分牌"
-      className="rounded-2xl bg-gradient-to-b from-[#131C26] to-[#0D141C] border border-slate-800/90 shadow-xl overflow-hidden relative"
+      className="rounded-3xl obsidian-glass overflow-hidden relative"
     >
-      {/* Brushed brass hairline top accent */}
-      <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-[#D4AF63]/65 to-transparent" />
+      {/* Brushed champagne-gold hairline top accent */}
+      <div className="h-[1.5px] w-full champagne-divider" />
 
       <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-2.5">
         {/* Left Wing: Player */}
@@ -125,7 +125,7 @@ export const SnookerScoreboard: React.FC<SnookerScoreboardProps> = ({
           </div>
 
           {/* Visual Snooker Ball Rack */}
-          <div className="flex items-center gap-2 px-3 py-1 rounded-xl bg-[#080C12] border border-slate-800/90 shadow-inner">
+          <div className="flex items-center gap-2 px-3 py-1 rounded-full obsidian-well">
             {/* Red Ball Stack */}
             <div
               title={`剩余红球 ${snookerHud.remainingReds} 颗`}

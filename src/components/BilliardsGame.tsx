@@ -73,9 +73,17 @@ import {
   rotateQuatByAngVel,
   savePoolStats,
 } from './billiards/utils';
+import { CuePickerModal } from './billiards/components/CuePickerModal';
 import { CueTipModal } from './billiards/components/CueTipModal';
 import { DrillSelector } from './billiards/components/DrillSelector';
 import { SnookerScoreboard } from './billiards/components/SnookerScoreboard';
+import {
+  CueStyleId,
+  drawCueStick,
+  getCueStyle,
+  loadCueStyleId,
+  saveCueStyleId,
+} from './billiards/cues';
 
 export { loadPoolStats };
 
@@ -102,6 +110,10 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
   const [bgmOn, setBgmOn] = useState(() => soundFX.bgmEnabled);
   const [tipOffset, setTipOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [tipModalOpen, setTipModalOpen] = useState(false);
+  const [cueStyleId, setCueStyleId] = useState<CueStyleId>(() => loadCueStyleId());
+  const [cuePickerOpen, setCuePickerOpen] = useState(false);
+  const cueStyleIdRef = useRef<CueStyleId>(cueStyleId);
+  cueStyleIdRef.current = cueStyleId;
   const [tipScrubbing, setTipScrubbing] = useState(false);
   const tipModalDraggingRef = useRef(false);
   const tipPadGestureRef = useRef<{
@@ -1395,16 +1407,16 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       c.scale(dpr, dpr);
       c.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-      // Rich walnut outer table cabinet with bevel & metallic trim
+      // Obsidian walnut-titanium outer table cabinet with brushed champagne-gold trim
       const railMargin = 34;
       const woodGrad = c.createLinearGradient(0, FELT_Y - railMargin, 0, FELT_B + railMargin);
-      woodGrad.addColorStop(0, '#4E2A15');
-      woodGrad.addColorStop(0.5, '#3B1F0F');
-      woodGrad.addColorStop(1, '#291409');
+      woodGrad.addColorStop(0, '#2B2420');
+      woodGrad.addColorStop(0.5, '#191513');
+      woodGrad.addColorStop(1, '#0F0D0C');
 
       c.fillStyle = woodGrad;
-      c.strokeStyle = '#180B04';
-      c.lineWidth = 3;
+      c.strokeStyle = 'rgba(212, 175, 99, 0.34)';
+      c.lineWidth = 2;
       c.beginPath();
       c.roundRect(
         FELT_X - railMargin,
@@ -1416,9 +1428,9 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       c.fill();
       c.stroke();
 
-      // Subtle warm wood bevel highlight
-      c.strokeStyle = 'rgba(245, 208, 150, 0.18)';
-      c.lineWidth = 1.5;
+      // Brushed champagne-gold inner bevel hairline
+      c.strokeStyle = 'rgba(243, 223, 162, 0.22)';
+      c.lineWidth = 1.2;
       c.beginPath();
       c.roundRect(
         FELT_X - railMargin + 3,
@@ -1429,11 +1441,11 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       );
       c.stroke();
 
-      // Sculpted brushed-brass corner & side plates
+      // Sculpted brushed champagne-gold corner & side plates
       const brassGrad = c.createLinearGradient(0, 0, 920, 520);
-      brassGrad.addColorStop(0, '#D4AF63');
-      brassGrad.addColorStop(0.5, '#9F7932');
-      brassGrad.addColorStop(1, '#C9A154');
+      brassGrad.addColorStop(0, '#E8CB85');
+      brassGrad.addColorStop(0.5, '#A6833E');
+      brassGrad.addColorStop(1, '#D4AF63');
       c.fillStyle = brassGrad;
 
       const cornerPlates = [
@@ -2798,7 +2810,8 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           }
         }
 
-        // Pro Carbon-Maple Cue Stick
+        // Selectable Handcrafted Cue Stick
+        const activeCue = getCueStyle(cueStyleIdRef.current);
         const pull = sim.phase === 'ai-thinking' ? sim.aiPullRatio : sim.isDragging ? sim.pullRatio : 0;
         const gap = ballR + 10 + pull * 68;
         const cueLen = 235;
@@ -2809,68 +2822,14 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
 
         // Power charge ring glow around cue ball while pulling back
         if (pull > 0.04) {
-          ctx.strokeStyle = `rgba(52, 211, 153, ${0.25 + pull * 0.55})`;
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = activeCue.chargeGlow;
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
           ctx.arc(0, 0, ballR + 5 + pull * 4, -0.8, 0.8);
           ctx.stroke();
         }
 
-        // Shadow on felt
-        ctx.strokeStyle = 'rgba(0,0,0,0.42)';
-        ctx.lineWidth = 6.5;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(gap, 4);
-        ctx.lineTo(gap + cueLen, 4);
-        ctx.stroke();
-
-        // Maple shaft
-        ctx.strokeStyle = '#F3DFC1';
-        ctx.lineWidth = 4.4;
-        ctx.beginPath();
-        ctx.moveTo(gap + 8, 0);
-        ctx.lineTo(gap + cueLen * 0.55, 0);
-        ctx.stroke();
-
-        // Brushed brass joint collar
-        ctx.strokeStyle = '#D4AF63';
-        ctx.lineWidth = 5.4;
-        ctx.beginPath();
-        ctx.moveTo(gap + cueLen * 0.55, 0);
-        ctx.lineTo(gap + cueLen * 0.58, 0);
-        ctx.stroke();
-
-        // Obsidian & rosewood wrap butt
-        ctx.strokeStyle = '#1E293B';
-        ctx.lineWidth = 6.8;
-        ctx.beginPath();
-        ctx.moveTo(gap + cueLen * 0.58, 0);
-        ctx.lineTo(gap + cueLen * 0.94, 0);
-        ctx.stroke();
-
-        // Brass butt cap
-        ctx.strokeStyle = '#D4AF63';
-        ctx.lineWidth = 7;
-        ctx.beginPath();
-        ctx.moveTo(gap + cueLen * 0.94, 0);
-        ctx.lineTo(gap + cueLen, 0);
-        ctx.stroke();
-
-        // Ivory ferrule + blue chalk tip
-        ctx.strokeStyle = '#F8FAFC';
-        ctx.lineWidth = 4.4;
-        ctx.beginPath();
-        ctx.moveTo(gap + 3, 0);
-        ctx.lineTo(gap + 8, 0);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#38BDF8';
-        ctx.lineWidth = 4.4;
-        ctx.beginPath();
-        ctx.moveTo(gap, 0);
-        ctx.lineTo(gap + 3, 0);
-        ctx.stroke();
+        drawCueStick(ctx, activeCue, gap, cueLen);
 
         ctx.restore();
       }
@@ -2913,7 +2872,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
 
   useEffect(() => {
     simRef.current.needsRedraw = true;
-  }, [tipOffset, phase, turn, cuePlaceBehindLine, longAimGuide, powerSlider]);
+  }, [tipOffset, phase, turn, cuePlaceBehindLine, longAimGuide, powerSlider, cueStyleId]);
 
   useEffect(() => {
     soundFX.preloadBilliardsSamples();
@@ -3494,12 +3453,15 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
   };
 
   return (
-    <div className="flex flex-col gap-2 text-slate-100">
-      {/* Top Compact Scoreboard & Remaining Balls Bar */}
-      <header className="rounded-2xl bg-[#111820] border border-slate-800/90 px-3.5 py-2 shadow-lg flex flex-wrap items-center justify-between gap-2.5">
+    <div className="flex flex-col gap-2.5 text-slate-100">
+      {/* Top Floating Smoked-Glass Capsule Header */}
+      <header className="rounded-2xl lg:rounded-full obsidian-glass px-4 py-2 flex flex-wrap items-center justify-between gap-2.5 relative overflow-hidden">
         <div className="flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-2">
-            <h1 className="font-display text-lg sm:text-xl font-bold text-slate-50 tracking-wide whitespace-nowrap">
+            <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#F3DFA2] via-[#D4AF63] to-[#8C6B28] text-[#141008] text-[10px] font-black flex items-center justify-center shadow-[0_0_12px_rgba(212,175,99,0.4)] shrink-0">
+              8
+            </span>
+            <h1 className="font-display text-base sm:text-lg font-bold text-slate-50 tracking-wide whitespace-nowrap">
               {mode === 'vs-ai'
                 ? '中式黑 8'
                 : mode === 'snooker'
@@ -3508,24 +3470,24 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
                     ? '残局特训'
                     : '单人清台'}
             </h1>
-            <span className="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 whitespace-nowrap">
+            <span className="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF63]/14 text-[#F3DFA2] border border-[#D4AF63]/28 whitespace-nowrap font-medium">
               {mode === 'vs-ai'
-                ? '最新规则'
+                ? '赛事规则'
                 : mode === 'snooker'
-                  ? 'WPBSA 规则'
+                  ? 'WPBSA'
                   : mode === 'drills'
-                    ? `${DRILL_SCENARIOS.length} 大复杂球型`
-                    : '训练赛 · 可撤销'}
+                    ? `${DRILL_SCENARIOS.length} 大残局`
+                    : '训练赛'}
             </span>
           </div>
 
-          <div className="flex items-center gap-1 p-0.5 rounded-xl bg-[#0B1016] border border-slate-800">
+          <div className="flex items-center gap-1 p-0.5 rounded-full obsidian-well">
             <button
               type="button"
               onClick={() => startNewGame('vs-ai')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+              className={`px-2.5 py-1 text-xs font-medium rounded-full transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
                 mode === 'vs-ai'
-                  ? 'bg-emerald-600 text-white shadow-sm'
+                  ? 'bg-gradient-to-r from-emerald-500 to-emerald-400 text-[#031F15] font-semibold shadow-[0_0_14px_rgba(52,211,153,0.3)]'
                   : 'text-slate-400 hover:text-slate-100'
               }`}
             >
@@ -3534,9 +3496,9 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
             <button
               type="button"
               onClick={() => startNewGame('snooker')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+              className={`px-2.5 py-1 text-xs font-medium rounded-full transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
                 mode === 'snooker'
-                  ? 'bg-emerald-600 text-white shadow-sm'
+                  ? 'bg-gradient-to-r from-emerald-500 to-emerald-400 text-[#031F15] font-semibold shadow-[0_0_14px_rgba(52,211,153,0.3)]'
                   : 'text-slate-400 hover:text-slate-100'
               }`}
             >
@@ -3545,9 +3507,9 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
             <button
               type="button"
               onClick={() => startNewGame('solo')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+              className={`px-2.5 py-1 text-xs font-medium rounded-full transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
                 mode === 'solo'
-                  ? 'bg-emerald-600 text-white shadow-sm'
+                  ? 'bg-gradient-to-r from-emerald-500 to-emerald-400 text-[#031F15] font-semibold shadow-[0_0_14px_rgba(52,211,153,0.3)]'
                   : 'text-slate-400 hover:text-slate-100'
               }`}
             >
@@ -3556,9 +3518,9 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
             <button
               type="button"
               onClick={() => startNewGame('drills')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+              className={`px-2.5 py-1 text-xs font-medium rounded-full transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
                 mode === 'drills'
-                  ? 'bg-emerald-600 text-white shadow-sm'
+                  ? 'bg-gradient-to-r from-emerald-500 to-emerald-400 text-[#031F15] font-semibold shadow-[0_0_14px_rgba(52,211,153,0.3)]'
                   : 'text-slate-400 hover:text-slate-100'
               }`}
             >
@@ -3568,13 +3530,28 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
 
           <button
             type="button"
+            onClick={() => setCuePickerOpen(true)}
+            title="点击切换球杆样式"
+            className="h-8 px-2.5 rounded-full border border-[#D4AF63]/35 bg-[#D4AF63]/10 text-[#F3DFA2] text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[#D4AF63]/18 transition-all shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF63]"
+          >
+            <span
+              className="w-4 h-1.5 rounded-full shrink-0 border border-white/20"
+              style={{
+                background: `linear-gradient(90deg, ${getCueStyle(cueStyleId).shaftMid} 0%, ${getCueStyle(cueStyleId).collarColor} 48%, ${getCueStyle(cueStyleId).buttMid} 100%)`,
+              }}
+            />
+            {getCueStyle(cueStyleId).name}
+          </button>
+
+          <button
+            type="button"
             onClick={toggleLongAimGuide}
             title="开启/关闭超长辅助线（全台延长线、一库反弹与入袋锁定，快捷键 G）"
             aria-pressed={longAimGuide}
-            className={`h-8 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+            className={`h-8 px-2.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 transition-all shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
               longAimGuide
-                ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                : 'border-slate-700/90 bg-[#17202A] text-slate-400 hover:bg-[#1E2A36] hover:text-slate-200'
+                ? 'border-emerald-400/50 bg-emerald-500/16 text-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.2)] hover:bg-emerald-500/24'
+                : 'border-white/12 bg-white/[0.05] text-slate-300 hover:bg-white/[0.1] hover:text-white'
             }`}
           >
             <Crosshair className="w-3.5 h-3.5" />
@@ -3803,8 +3780,8 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         />
       )}
 
-      {/* Center Extra-Wide Table Stage with Unified Right Control Rail */}
-      <section className="rounded-2xl bg-[#111820] border border-slate-800/90 p-2.5 sm:p-3 shadow-[0_20px_50px_rgba(0,0,0,0.45)] flex flex-col gap-2">
+      {/* Center Extra-Wide Table Stage with Unified Liquid-Glass Control Rail */}
+      <section className="rounded-3xl obsidian-glass p-3 sm:p-3.5 flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-300 min-w-0">
             {(mode === 'vs-ai' || mode === 'snooker') && (
@@ -3952,7 +3929,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           <aside className="flex flex-col gap-2 min-h-0">
             <div className="flex-1 min-h-0 grid grid-cols-[1fr_64px] gap-2 items-stretch">
               {/* Cue Tip Contact / English (Spin) Panel */}
-              <div className="rounded-xl bg-[#090E14] border border-slate-700/80 shadow-[inset_0_2px_14px_rgba(0,0,0,0.6)] p-2.5 flex flex-col items-center justify-between gap-2 min-h-0">
+              <div className="rounded-2xl obsidian-well p-2.5 flex flex-col items-center justify-between gap-2 min-h-0">
                 <div className="w-full flex items-center justify-between gap-1">
                   <button
                     type="button"
@@ -4081,7 +4058,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
                 aria-valuemax={100}
                 aria-valuenow={displayedPower}
                 title="按住向下拖动拉杆蓄力；也可用滚轮或 ↑↓/WS 键盘微调力度"
-                className={`rounded-xl bg-[#090E14] border border-slate-700/80 shadow-[inset_0_2px_14px_rgba(0,0,0,0.75)] flex flex-col items-center justify-between py-2 px-1 select-none touch-none transition-opacity ${
+                className={`rounded-2xl obsidian-well flex flex-col items-center justify-between py-2 px-1 select-none touch-none transition-opacity ${
                   gaugeActive ? 'cursor-ns-resize opacity-100' : 'cursor-default opacity-45'
                 }`}
               >
@@ -4149,10 +4126,10 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
                 type="button"
                 onClick={toggleAimLock}
                 disabled={phase !== 'aiming' || turn !== 'player'}
-                className={`h-8 px-3 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                className={`h-8 px-3 rounded-full border text-xs font-medium transition-all whitespace-nowrap disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
                   aimLocked
-                    ? 'bg-amber-500/20 border-amber-500/50 text-amber-300 hover:bg-amber-500/30'
-                    : 'bg-[#17202A] border-slate-700 text-slate-300 hover:bg-[#1E2A36]'
+                    ? 'bg-amber-500/20 border-amber-400/50 text-amber-200 hover:bg-amber-500/30'
+                    : 'bg-white/[0.06] border-white/12 text-slate-200 hover:bg-white/[0.11]'
                 }`}
                 title="锁定或解锁瞄准角度 (快捷键 L)"
               >
@@ -4162,7 +4139,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
                 type="button"
                 onClick={handleManualStrike}
                 disabled={phase !== 'aiming' || turn !== 'player'}
-                className="h-9 px-3 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-medium hover:bg-emerald-500 disabled:opacity-35 disabled:pointer-events-none transition-colors shadow-sm whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                className="h-9 px-3 rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400 text-[#031F15] text-xs sm:text-sm font-bold hover:brightness-110 disabled:opacity-35 disabled:pointer-events-none transition-all shadow-[0_6px_22px_rgba(52,211,153,0.3)] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
               >
                 {mode === 'solo' || mode === 'drills'
                   ? `确认击球 (${powerSlider}%)`
@@ -4203,6 +4180,19 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           </div>
         </div>
       </section>
+
+      {/* Cue Stick Style Picker Modal */}
+      {cuePickerOpen && (
+        <CuePickerModal
+          selectedId={cueStyleId}
+          onSelect={(nextId) => {
+            setCueStyleId(nextId);
+            saveCueStyleId(nextId);
+            simRef.current.needsRedraw = true;
+          }}
+          onClose={() => setCuePickerOpen(false)}
+        />
+      )}
 
       {/* Large Precision Cue-Ball Strike Point Modal */}
       {tipModalOpen && (

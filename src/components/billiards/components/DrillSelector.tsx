@@ -20,7 +20,7 @@ export const DrillSelector: React.FC<DrillSelectorProps> = ({
   return (
     <section
       aria-label="复杂球型残局特训选题"
-      className="rounded-2xl bg-gradient-to-b from-[#131C26] to-[#0D141C] border border-slate-800/90 px-3.5 py-2.5 shadow-xl flex flex-col gap-2"
+      className="rounded-2xl obsidian-glass px-3.5 py-2.5 flex flex-col gap-2"
     >
       <div className="flex items-center gap-1.5 flex-wrap">
         {DRILL_SCENARIOS.map((drill) => {
@@ -37,10 +37,10 @@ export const DrillSelector: React.FC<DrillSelectorProps> = ({
               key={drill.id}
               type="button"
               onClick={() => onSelectDrill(drill.id)}
-              className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+                  className={`px-2.5 py-1.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
                 selected
-                  ? 'bg-emerald-600/20 border-emerald-500/60 text-white shadow-sm'
-                  : 'bg-[#090E14]/80 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white'
+                  ? 'bg-emerald-500/18 border-emerald-400/55 text-white shadow-[0_0_16px_rgba(52,211,153,0.14)]'
+                  : 'bg-black/35 border-white/10 text-slate-300 hover:border-[#D4AF63]/40 hover:text-white'
               }`}
             >
               {cleared && (
