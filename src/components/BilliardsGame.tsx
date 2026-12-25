@@ -2610,45 +2610,34 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
             }
 
             // Cue ball post-impact tangent / follow / draw deflection hint
-            let perpX = -tny;
-            let perpY = tnx;
-            if (perpX * dirX + perpY * dirY < 0) {
-              perpX = -perpX;
-              perpY = -perpY;
-            }
-            const spinX = sim.phase === 'ai-thinking' ? 0 : tipOffsetRef.current.x;
-            const spinY = sim.phase === 'ai-thinking' ? sim.aiTipY : tipOffsetRef.current.y;
-            const cuePostX =
-              perpX * (0.72 + spinX * 0.28) + dirX * spinY * 0.68 - dirY * spinX * 0.18;
-            const cuePostY =
-              perpY * (0.72 + spinX * 0.28) + dirY * spinY * 0.68 + dirX * spinX * 0.18;
-            const cLen = Math.hypot(cuePostX, cuePostY) || 1;
-            const cuePostDirX = cuePostX / cLen;
-            const cuePostDirY = cuePostY / cLen;
-            const cuePostEnd = useLongGuide
-              ? castTableRay(
-                  ghostX,
-                  ghostY,
-                  cuePostDirX,
-                  cuePostDirY,
-                  sim.balls,
-                  new Set([0, hitBall.num]),
-                  ballR,
-                  155
-                )
-              : {
-                  endX: ghostX + cuePostDirX * 44,
-                  endY: ghostY + cuePostDirY * 44,
-                };
+            // Only draw the heuristic hint when ultra-long guide is OFF;
+            // when ON, pred.path below is the single authoritative physics trajectory.
+            if (!useLongGuide) {
+              let perpX = -tny;
+              let perpY = tnx;
+              if (perpX * dirX + perpY * dirY < 0) {
+                perpX = -perpX;
+                perpY = -perpY;
+              }
+              const spinX = sim.phase === 'ai-thinking' ? 0 : tipOffsetRef.current.x;
+              const spinY = sim.phase === 'ai-thinking' ? sim.aiTipY : tipOffsetRef.current.y;
+              const cuePostX =
+                perpX * (0.72 + spinX * 0.28) + dirX * spinY * 0.68 - dirY * spinX * 0.18;
+              const cuePostY =
+                perpY * (0.72 + spinX * 0.28) + dirY * spinY * 0.68 + dirX * spinX * 0.18;
+              const cLen = Math.hypot(cuePostX, cuePostY) || 1;
+              const cuePostDirX = cuePostX / cLen;
+              const cuePostDirY = cuePostY / cLen;
 
-            ctx.strokeStyle = 'rgba(110, 231, 183, 0.72)';
-            ctx.lineWidth = 1.5;
-            ctx.setLineDash([3, 4]);
-            ctx.beginPath();
-            ctx.moveTo(ghostX, ghostY);
-            ctx.lineTo(cuePostEnd.endX, cuePostEnd.endY);
-            ctx.stroke();
-            ctx.setLineDash([]);
+              ctx.strokeStyle = 'rgba(110, 231, 183, 0.72)';
+              ctx.lineWidth = 1.5;
+              ctx.setLineDash([3, 4]);
+              ctx.beginPath();
+              ctx.moveTo(ghostX, ghostY);
+              ctx.lineTo(ghostX + cuePostDirX * 44, ghostY + cuePostDirY * 44);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
           }
         } else if (
           useLongGuide &&
@@ -2731,7 +2720,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
               ? sim.pullRatio
               : Math.max(0.12, Math.min(1, powerSliderRef.current / 100));
           const activeTip = tipOffsetRef.current;
-          const cacheKey = `${sim.simRevision}|${sim.mode}|${ang.toFixed(4)}|${activePower.toFixed(3)}|${activeTip.x.toFixed(2)}|${activeTip.y.toFixed(2)}`;
+          const cacheKey = `${sim.simRevision}|${sim.mode}|${ang.toFixed(5)}|${activePower.toFixed(4)}|${activeTip.x.toFixed(4)}|${activeTip.y.toFixed(4)}`;
           let pred: CuePrediction;
           if (cuePredCacheRef.current && cuePredCacheRef.current.key === cacheKey) {
             pred = cuePredCacheRef.current.pred;
@@ -3282,7 +3271,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
     if (pct !== sim.lastDragPct) {
       sim.lastDragPct = pct;
       setDragCharge(pct);
-      setPowerSlider(Math.max(15, pct));
+      setPowerSlider(Math.max(12, pct));
     }
   };
 
@@ -3303,7 +3292,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
 
     if (power >= 0.08 && sim.phase === 'aiming' && sim.turn === 'player') {
       if (isPractice) {
-        const pct = Math.max(15, Math.min(100, Math.round(power * 100)));
+        const pct = Math.max(12, Math.min(100, Math.round(power * 100)));
         setPowerSlider(pct);
         sim.aimLocked = true;
         sim.needsRedraw = true;

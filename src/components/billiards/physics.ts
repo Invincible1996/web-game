@@ -428,9 +428,17 @@ export function predictCueFinalPosition(
   let lastPathY = cue.y;
   let scratched = false;
   let scratchPocket: Pocket | null = null;
+  let cueVertexPending = false;
 
   for (let frame = 0; frame < maxFrames; frame++) {
     stepBilliardsPhysics(simBalls, FIXED_DT, ballR, scratch, {
+      onBallContact(a, b) {
+        if (a.num === 0 || b.num === 0) cueVertexPending = true;
+        return 0;
+      },
+      onCushionHit(ball) {
+        if (ball.num === 0) cueVertexPending = true;
+      },
       onPocketed(ball, pocket) {
         ballPaths[ball.num]?.push({ x: pocket.x, y: pocket.y });
         if (ball.num === 0) {
@@ -455,16 +463,17 @@ export function predictCueFinalPosition(
     for (const b of simBalls) {
       if (b.pocketed) continue;
       const last = lastBallPos.get(b.num);
-      if (!last || Math.hypot(b.x - last.x, b.y - last.y) >= 12) {
+      if (!last || Math.hypot(b.x - last.x, b.y - last.y) >= 8) {
         ballPaths[b.num].push({ x: b.x, y: b.y });
         lastBallPos.set(b.num, { x: b.x, y: b.y });
       }
     }
 
-    if (Math.hypot(cue.x - lastPathX, cue.y - lastPathY) >= 12) {
+    if (cueVertexPending || Math.hypot(cue.x - lastPathX, cue.y - lastPathY) >= 6) {
       path.push({ x: cue.x, y: cue.y });
       lastPathX = cue.x;
       lastPathY = cue.y;
+      cueVertexPending = false;
     }
 
     if (!anyBallMoving(simBalls)) break;
