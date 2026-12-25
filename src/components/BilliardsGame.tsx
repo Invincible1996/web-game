@@ -1736,6 +1736,93 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
     let rafId = 0;
     let lastTs = performance.now();
 
+    // Pre-rendered phenolic gloss sprites (eliminates ~100 gradient allocations/frame)
+    const createGlossSprite = (ballR: number) => {
+      const pad = 2;
+      const side = Math.ceil((ballR + pad) * 2 * dpr);
+      const off = document.createElement('canvas');
+      off.width = side;
+      off.height = side;
+      const oc = off.getContext('2d');
+      if (!oc) return off;
+      oc.scale(dpr, dpr);
+      const cx = ballR + pad;
+      const cy = ballR + pad;
+      const r = ballR;
+
+      oc.beginPath();
+      oc.arc(cx, cy, r, 0, Math.PI * 2);
+      oc.clip();
+
+      const specX = cx - r * 0.3;
+      const specY = cy - r * 0.34;
+      const baseGrad = oc.createRadialGradient(specX, specY, r * 0.04, cx, cy, r * 1.04);
+      baseGrad.addColorStop(0, 'rgba(255,255,255,0.42)');
+      baseGrad.addColorStop(0.28, 'rgba(255,255,255,0.08)');
+      baseGrad.addColorStop(0.62, 'rgba(0,0,0,0)');
+      baseGrad.addColorStop(0.86, 'rgba(0,0,0,0.28)');
+      baseGrad.addColorStop(1, 'rgba(0,0,0,0.52)');
+      oc.fillStyle = baseGrad;
+      oc.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+      // Green baize bounce light reflected onto lower belly
+      const bounceGrad = oc.createRadialGradient(
+        cx + r * 0.1,
+        cy + r * 0.88,
+        r * 0.05,
+        cx + r * 0.08,
+        cy + r * 0.72,
+        r * 0.7
+      );
+      bounceGrad.addColorStop(0, 'rgba(52, 190, 126, 0.24)');
+      bounceGrad.addColorStop(0.55, 'rgba(34, 139, 94, 0.08)');
+      bounceGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      oc.fillStyle = bounceGrad;
+      oc.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+      // Soft overhead light-box reflection + crisp pinpoint glint
+      const lampAngle = Math.atan2(cy - specY, cx - specX) + Math.PI * 0.5;
+      oc.save();
+      oc.translate(specX, specY);
+      oc.rotate(lampAngle);
+      const canopyGrad = oc.createRadialGradient(0, 0, 0, 0, 0, r * 0.34);
+      canopyGrad.addColorStop(0, 'rgba(255,255,255,0.72)');
+      canopyGrad.addColorStop(0.55, 'rgba(255,255,255,0.28)');
+      canopyGrad.addColorStop(1, 'rgba(255,255,255,0)');
+      oc.fillStyle = canopyGrad;
+      oc.beginPath();
+      oc.ellipse(0, 0, r * 0.34, r * 0.18, 0, 0, Math.PI * 2);
+      oc.fill();
+      oc.fillStyle = 'rgba(255,255,255,0.9)';
+      oc.beginPath();
+      oc.ellipse(-r * 0.05, -r * 0.03, r * 0.14, r * 0.08, 0, 0, Math.PI * 2);
+      oc.fill();
+      oc.restore();
+
+      // Opposite cool fill reflection
+      const fillSpecX = cx + r * 0.48;
+      const fillSpecY = cy + r * 0.46;
+      const fillGrad = oc.createRadialGradient(fillSpecX, fillSpecY, 0, fillSpecX, fillSpecY, r * 0.26);
+      fillGrad.addColorStop(0, 'rgba(226, 240, 255, 0.28)');
+      fillGrad.addColorStop(1, 'rgba(226, 240, 255, 0)');
+      oc.fillStyle = fillGrad;
+      oc.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+      // Subtle Fresnel clear-coat rim
+      oc.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+      oc.lineWidth = Math.max(0.8, r * 0.06);
+      oc.beginPath();
+      oc.arc(cx, cy, r - oc.lineWidth * 0.5, Math.PI * 0.92, Math.PI * 1.72);
+      oc.stroke();
+
+      return off;
+    };
+
+    const poolGlossSprite = createGlossSprite(getBallR('vs-ai'));
+    const snookerGlossSprite = createGlossSprite(getBallR('snooker'));
+    const prevBallPos = new Float64Array(24 * 2);
+    let prevPosValid = false;
+
     const physicsScratch = createPhysicsScratch(24);
 
     const stepPhysics = (dt: number) => {
@@ -2098,84 +2185,22 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         );
       }
 
-      // Glossy phenolic resin studio lighting & multi-layer specular reflections
-      const specX = x - r * (0.28 + relX * 0.14);
-      const specY = y - r * (0.34 + relY * 0.1);
-
-      // 1. Base spherical shading aligned with the overhead championship lamp
-      const baseGrad = ctx.createRadialGradient(
-        specX,
-        specY,
-        r * 0.04,
-        x + r * relX * 0.08,
-        y + r * relY * 0.06,
-        r * 1.04
+      // Fast cached phenolic gloss & multi-layer specular sprite
+      const glossSprite = isSnooker ? snookerGlossSprite : poolGlossSprite;
+      const drawPad = 2 * scale;
+      ctx.drawImage(
+        glossSprite,
+        x - r - drawPad,
+        y - r - drawPad,
+        (r + drawPad) * 2,
+        (r + drawPad) * 2
       );
-      baseGrad.addColorStop(0, 'rgba(255,255,255,0.42)');
-      baseGrad.addColorStop(0.28, 'rgba(255,255,255,0.08)');
-      baseGrad.addColorStop(0.62, 'rgba(0,0,0,0)');
-      baseGrad.addColorStop(0.86, 'rgba(0,0,0,0.28)');
-      baseGrad.addColorStop(1, 'rgba(0,0,0,0.52)');
-      ctx.fillStyle = baseGrad;
-      ctx.fillRect(x - r, y - r, r * 2, r * 2);
-
-      // 2. Green baize bounce light reflected onto the lower curved belly of the sphere
-      const bounceGrad = ctx.createRadialGradient(
-        x + r * 0.1,
-        y + r * 0.88,
-        r * 0.05,
-        x + r * 0.08,
-        y + r * 0.72,
-        r * 0.7
-      );
-      bounceGrad.addColorStop(0, 'rgba(52, 190, 126, 0.24)');
-      bounceGrad.addColorStop(0.55, 'rgba(34, 139, 94, 0.08)');
-      bounceGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = bounceGrad;
-      ctx.fillRect(x - r, y - r, r * 2, r * 2);
-
-      // 3. Soft overhead light-box reflection (classic curved pool lamp canopy sheen)
-      const lampAngle = Math.atan2(y - specY, x - specX) + Math.PI * 0.5;
-      ctx.save();
-      ctx.translate(specX, specY);
-      ctx.rotate(lampAngle);
-      const canopyGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.34);
-      canopyGrad.addColorStop(0, 'rgba(255,255,255,0.72)');
-      canopyGrad.addColorStop(0.55, 'rgba(255,255,255,0.28)');
-      canopyGrad.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = canopyGrad;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * 0.34, r * 0.18, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 4. Crisp clear-coat pinpoint glint inside the primary specular core
-      ctx.fillStyle = 'rgba(255,255,255,0.88)';
-      ctx.beginPath();
-      ctx.ellipse(-r * 0.05, -r * 0.03, r * 0.14, r * 0.08, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // 5. Secondary cool fill reflection on the opposite lower rim
-      const fillSpecX = x + r * (0.48 - relX * 0.08);
-      const fillSpecY = y + r * (0.46 - relY * 0.06);
-      const fillGrad = ctx.createRadialGradient(fillSpecX, fillSpecY, 0, fillSpecX, fillSpecY, r * 0.26);
-      fillGrad.addColorStop(0, 'rgba(226, 240, 255, 0.28)');
-      fillGrad.addColorStop(1, 'rgba(226, 240, 255, 0)');
-      ctx.fillStyle = fillGrad;
-      ctx.fillRect(x - r, y - r, r * 2, r * 2);
-
-      // 6. Subtle Fresnel clear-coat rim around upper-left edge
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
-      ctx.lineWidth = Math.max(0.8, r * 0.06);
-      ctx.beginPath();
-      ctx.arc(x, y, r - ctx.lineWidth * 0.5, Math.PI * 0.92, Math.PI * 1.72);
-      ctx.stroke();
 
       ctx.restore();
       ctx.restore();
     };
 
-    const drawScene = () => {
+    const drawScene = (renderAlpha = 1) => {
       ctx.save();
       ctx.scale(dpr, dpr);
 
@@ -2303,10 +2328,20 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         ctx.restore();
       };
 
-      // Active 3D-rolling balls
-      for (const b of sim.balls) {
+      // Active 3D-rolling balls (sub-frame interpolated for silky 60/120/144Hz motion)
+      const useInterp = sim.phase === 'shooting' && prevPosValid && renderAlpha < 1;
+      for (let i = 0; i < sim.balls.length; i++) {
+        const b = sim.balls[i];
         if (!b.pocketed) {
-          drawBall(ctx, b);
+          if (useInterp) {
+            const px = prevBallPos[i * 2];
+            const py = prevBallPos[i * 2 + 1];
+            const ix = px + (b.x - px) * renderAlpha;
+            const iy = py + (b.y - py) * renderAlpha;
+            drawBall(ctx, b, ix, iy);
+          } else {
+            drawBall(ctx, b);
+          }
           if (isBallUnplayable(b)) {
             drawUnplayableMarker(b);
           }
@@ -2842,22 +2877,34 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
     const tick = (ts: number) => {
       const frameDt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
       lastTs = ts;
-      if (simRef.current.phase === 'shooting') {
+      const sim = simRef.current;
+      let renderAlpha = 1;
+      if (sim.phase === 'shooting') {
         physicsAccumulator += frameDt;
-        while (physicsAccumulator >= FIXED_DT && simRef.current.phase === 'shooting') {
+        while (physicsAccumulator >= FIXED_DT && sim.phase === 'shooting') {
+          for (let i = 0; i < sim.balls.length; i++) {
+            prevBallPos[i * 2] = sim.balls[i].x;
+            prevBallPos[i * 2 + 1] = sim.balls[i].y;
+          }
+          prevPosValid = true;
           stepPhysics(FIXED_DT);
           physicsAccumulator -= FIXED_DT;
         }
-        if (simRef.current.phase !== 'shooting') {
+        if (sim.phase !== 'shooting') {
           physicsAccumulator = 0;
+          prevPosValid = false;
+        } else if (prevPosValid) {
+          renderAlpha = Math.max(0, Math.min(1, physicsAccumulator / FIXED_DT));
+          sim.needsRedraw = true;
         }
       } else {
         physicsAccumulator = 0;
+        prevPosValid = false;
         stepPhysics(frameDt);
       }
-      if (simRef.current.needsRedraw) {
-        drawScene();
-        simRef.current.needsRedraw = false;
+      if (sim.needsRedraw) {
+        drawScene(renderAlpha);
+        sim.needsRedraw = false;
       }
       rafId = requestAnimationFrame(tick);
     };
@@ -3781,7 +3828,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       )}
 
       {/* Center Extra-Wide Table Stage with Unified Liquid-Glass Control Rail */}
-      <section className="rounded-3xl obsidian-glass p-2 sm:p-2.5 flex flex-col gap-2">
+      <section className="rounded-3xl obsidian-stage p-2 sm:p-2.5 flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-300 min-w-0">
             {(mode === 'vs-ai' || mode === 'snooker') && (
@@ -3855,7 +3902,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
                   cancelDrag(e.currentTarget);
                 }
               }}
-              className={`block w-full h-full touch-none ${
+              className={`block w-full h-full touch-none transform-gpu will-change-transform ${
                 phase === 'placing-cue'
                   ? 'cursor-grab'
                   : phase === 'aiming' && turn === 'player'
