@@ -3781,7 +3781,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       )}
 
       {/* Center Extra-Wide Table Stage with Unified Liquid-Glass Control Rail */}
-      <section className="rounded-3xl obsidian-glass p-3 sm:p-3.5 flex flex-col gap-2.5">
+      <section className="rounded-3xl obsidian-glass p-2 sm:p-2.5 flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-300 min-w-0">
             {(mode === 'vs-ai' || mode === 'snooker') && (
@@ -3839,8 +3839,8 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_228px] gap-2.5 sm:gap-3 items-stretch">
-          <div className="relative w-full aspect-[920/520] max-h-[calc(100vh-225px)] mx-auto rounded-xl overflow-hidden bg-[#080C10] border border-slate-800 shadow-[inset_0_0_40px_rgba(0,0,0,0.65)]">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_228px] gap-2 sm:gap-2.5 items-stretch">
+          <div className="relative w-full aspect-[920/520] max-h-[calc(100vh-180px)] mx-auto rounded-xl overflow-hidden bg-[#080C10] border border-white/10 shadow-[inset_0_0_40px_rgba(0,0,0,0.65)]">
             <canvas
               ref={canvasRef}
               width={CANVAS_W * 2}

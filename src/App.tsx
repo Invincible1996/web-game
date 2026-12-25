@@ -68,7 +68,7 @@ export default function App() {
         <div
           className={`mx-auto flex items-center justify-between gap-8 transition-all duration-200 ${
             isArenaDark
-              ? 'max-w-[1440px] px-3 sm:px-4 h-12'
+              ? 'max-w-[1760px] px-2.5 sm:px-4 h-11'
               : 'max-w-[1200px] px-4 sm:px-6 h-16'
           }`}
         >
@@ -191,7 +191,7 @@ export default function App() {
       <main
         className={`flex-1 w-full mx-auto transition-all duration-200 ${
           isArenaDark
-            ? 'max-w-[1440px] px-3 sm:px-4 py-2'
+            ? 'max-w-[1760px] px-2 sm:px-3 py-1.5'
             : 'max-w-[1200px] px-4 sm:px-6 py-5 sm:py-7'
         }`}
       >
