@@ -1,6 +1,6 @@
 import { soundFX } from '../../utils/sound';
 
-export type MotoBrandId = 'honda' | 'kawasaki' | 'yamaha' | 'suzuki' | 'vstrom1050' | 'ducati';
+export type MotoBrandId = 'honda' | 'kawasaki' | 'z900rs' | 'yamaha' | 'suzuki' | 'vstrom1050' | 'ducati';
 
 export interface MotoBrandSpec {
   id: MotoBrandId;
@@ -43,6 +43,19 @@ export const MOTO_BRANDS: MotoBrandSpec[] = [
     idleRateRange: [0.84, 2.85],
     revRateRange: [0.54, 1.48],
     revGainScale: 1.05,
+  },
+  {
+    id: 'z900rs',
+    brandCn: '川崎复古',
+    brandEn: 'Kawasaki',
+    model: 'Z900RS 原厂',
+    engineTag: '948cc 直列四缸 · 复古街车浑厚声浪',
+    color: '#10B981',
+    idleUrl: '/sounds/engine/z900rs-idle.wav',
+    revUrl: '/sounds/engine/z900rs-rev.wav',
+    idleRateRange: [0.84, 2.55],
+    revRateRange: [0.68, 1.72],
+    revGainScale: 1.02,
   },
   {
     id: 'yamaha',
