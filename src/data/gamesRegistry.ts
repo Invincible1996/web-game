@@ -1,4 +1,4 @@
-export type GameRouteId = 'home' | 'sokoban' | 'can-shot' | 'billiards';
+export type GameRouteId = 'home' | 'sokoban' | 'can-shot' | 'billiards' | 'engine';
 
 export interface GameCatalogItem {
   id: Exclude<GameRouteId, 'home'>;
@@ -37,5 +37,14 @@ export const GAMES_CATALOG: GameCatalogItem[] = [
     features: ['中式黑 8', '斯诺克模式', '残局特训'],
     accentHex: '#0F5132',
     cardTint: '#ECFDF5',
+  },
+  {
+    id: 'engine',
+    title: '发动机气缸原理',
+    englishTag: '机械物理 · 四冲程互动',
+    description: '高精剖面还原吸气、压缩、做功、排气四冲程与配气凸轮联动，点击或长按油门即可轰鸣提速，支持单缸与直列四缸。',
+    features: ['四冲程剖面', '油门互动提速', '直列四缸'],
+    accentHex: '#EA580C',
+    cardTint: '#FFF7ED',
   },
 ];

@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { BilliardsGame, loadPoolStats } from './components/BilliardsGame';
 import { CanShotGame } from './components/CanShotGame';
+import { EngineGame, loadEngineStats } from './components/EngineGame';
 import { HomePortal } from './components/HomePortal';
 import { loadSokobanProgress, SokobanGame } from './components/SokobanGame';
 import { GAMES_CATALOG, GameRouteId } from './data/gamesRegistry';
@@ -26,6 +27,7 @@ export default function App() {
   );
   const [canShotBest, setCanShotBest] = useState<number>(() => loadCanShotBest());
   const [poolStats, setPoolStats] = useState(() => loadPoolStats());
+  const [engineStats, setEngineStats] = useState(() => loadEngineStats());
 
   const navigateTo = useCallback((nextRoute: GameRouteId) => {
     setRoute(nextRoute);
@@ -33,6 +35,7 @@ export default function App() {
       setSokobanProgress(loadSokobanProgress());
       setCanShotBest(loadCanShotBest());
       setPoolStats(loadPoolStats());
+      setEngineStats(loadEngineStats());
     }
   }, []);
 
@@ -49,7 +52,7 @@ export default function App() {
     navigateTo(other.id);
   }, [navigateTo, route]);
 
-  const isArenaDark = route === 'billiards';
+  const isArenaDark = route === 'billiards' || route === 'engine';
 
   return (
     <div
@@ -151,6 +154,21 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => navigateTo('engine')}
+              className={`hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded ${
+                isArenaDark ? 'hover:text-white' : 'hover:text-[#2C241D]'
+              } ${
+                route === 'engine'
+                  ? isArenaDark
+                    ? 'text-white underline underline-offset-4'
+                    : 'text-[#2C241D] underline underline-offset-4'
+                  : ''
+              }`}
+            >
+              发动机气缸
+            </button>
+            <button
+              type="button"
               onClick={toggleMute}
               className={`hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded ${
                 isArenaDark ? 'hover:text-white' : 'hover:text-[#2C241D]'
@@ -201,6 +219,7 @@ export default function App() {
             canShotBest={canShotBest}
             poolWins={poolStats.aiWins}
             poolBestSolo={poolStats.soloBestShots}
+            enginePeakRpm={engineStats.peakRpm}
             onEnterGame={(gameId) => navigateTo(gameId)}
           />
         )}
@@ -212,6 +231,8 @@ export default function App() {
         {route === 'can-shot' && <CanShotGame />}
 
         {route === 'billiards' && <BilliardsGame onStatsChange={setPoolStats} />}
+
+        {route === 'engine' && <EngineGame onStatsChange={setEngineStats} />}
       </main>
     </div>
   );

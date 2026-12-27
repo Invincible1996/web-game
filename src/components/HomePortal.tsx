@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, CircleDot, Crosshair, Package } from 'lucide-react';
+import { ArrowRight, CircleDot, Crosshair, Flame, Package } from 'lucide-react';
 import { GAMES_CATALOG, GameCatalogItem, GameRouteId } from '../data/gamesRegistry';
 import { LEVELS } from '../data/levels';
 import { ProgressMap } from '../types/game';
@@ -10,6 +10,7 @@ interface HomePortalProps {
   canShotBest: number;
   poolWins: number;
   poolBestSolo: number | null;
+  enginePeakRpm: number;
   onEnterGame: (gameId: Exclude<GameRouteId, 'home'>) => void;
 }
 
@@ -115,6 +116,60 @@ const GameIllustration: React.FC<{ id: GameCatalogItem['id'] }> = ({ id }) => {
     );
   }
 
+  if (id === 'engine') {
+    return (
+      <div className="w-full h-44 rounded-xl bg-gradient-to-b from-[#0E1625] to-[#080C14] border border-slate-700/70 relative overflow-hidden flex items-center justify-center">
+        <svg viewBox="0 0 280 156" className="w-full h-full">
+          <defs>
+            <linearGradient id="engFlame" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FEF08A" stopOpacity="0.95" />
+              <stop offset="55%" stopColor="#F97316" stopOpacity="0.82" />
+              <stop offset="100%" stopColor="#DC2626" stopOpacity="0.15" />
+            </linearGradient>
+            <linearGradient id="engMetal" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#64748B" />
+              <stop offset="45%" stopColor="#E2E8F0" />
+              <stop offset="100%" stopColor="#475569" />
+            </linearGradient>
+          </defs>
+          {/* Intake & Exhaust runners */}
+          <path d="M 42 36 L 116 36 L 116 50 L 42 50 Z" fill="rgba(56,189,248,0.22)" stroke="#475569" strokeWidth="1.5" />
+          <path d="M 164 36 L 238 36 L 238 50 L 164 50 Z" fill="rgba(251,146,60,0.24)" stroke="#475569" strokeWidth="1.5" />
+          {/* Throttle butterfly inside intake */}
+          <line x1="68" y1="38" x2="76" y2="48" stroke="#F59E0B" strokeWidth="3" strokeLinecap="round" />
+          {/* Cylinder walls */}
+          <rect x="106" y="42" width="10" height="72" fill="#334155" />
+          <rect x="164" y="42" width="10" height="72" fill="#334155" />
+          {/* Combustion chamber glow */}
+          <rect x="116" y="44" width="48" height="30" fill="url(#engFlame)" />
+          {/* Spark plug */}
+          <rect x="136" y="20" width="8" height="22" rx="2" fill="#F8FAFC" />
+          <rect x="134" y="34" width="12" height="8" fill="#64748B" />
+          <path d="M 140 43 L 137 48 L 142 51 L 139 56" fill="none" stroke="#FFFFFF" strokeWidth="1.8" />
+          {/* Cam lobes */}
+          <circle cx="124" cy="24" r="6" fill="#94A3B8" stroke="#38BDF8" strokeWidth="1.2" />
+          <circle cx="156" cy="24" r="6" fill="#94A3B8" stroke="#FB923C" strokeWidth="1.2" />
+          {/* Piston */}
+          <rect x="118" y="72" width="44" height="24" rx="2.5" fill="url(#engMetal)" stroke="#1E293B" strokeWidth="1.2" />
+          <line x1="118" y1="77" x2="162" y2="77" stroke="#0F172A" strokeWidth="1.6" />
+          <line x1="118" y1="81" x2="162" y2="81" stroke="#F59E0B" strokeWidth="1.6" />
+          {/* Connecting rod & Crankshaft */}
+          <line x1="140" y1="86" x2="152" y2="122" stroke="#CBD5E1" strokeWidth="5.5" strokeLinecap="round" />
+          <circle cx="140" cy="128" r="18" fill="rgba(30,41,59,0.85)" stroke="#64748B" strokeWidth="2" />
+          <circle cx="140" cy="128" r="5" fill="#E2E8F0" />
+          <circle cx="152" cy="122" r="4" fill="#F59E0B" />
+          {/* RPM badge */}
+          <text x="210" y="132" textAnchor="middle" fontSize="11" fontWeight="700" fill="#F59E0B" className="font-mono-num">
+            7800 RPM
+          </text>
+          <text x="68" y="132" textAnchor="middle" fontSize="10" fontWeight="600" fill="#38BDF8">
+            四冲程循环
+          </text>
+        </svg>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full h-44 rounded-xl bg-gradient-to-b from-[#E7F1F6] to-[#F7F1E5] border border-[#DED2BE] relative overflow-hidden">
       <div className="absolute inset-x-0 bottom-0 h-9 bg-[#D6B88D] border-t-2 border-[#5C3D20]/30" />
@@ -156,6 +211,7 @@ export const HomePortal: React.FC<HomePortalProps> = ({
   canShotBest,
   poolWins,
   poolBestSolo,
+  enginePeakRpm,
   onEnterGame,
 }) => {
   const sokobanCleared = Object.keys(sokobanProgress).length;
@@ -169,6 +225,9 @@ export const HomePortal: React.FC<HomePortalProps> = ({
       if (poolWins > 0) return `人机胜场 ${poolWins}`;
       if (poolBestSolo !== null) return `最佳清台 ${poolBestSolo} 杆`;
       return '8球对战 / 单人清台';
+    }
+    if (id === 'engine') {
+      return enginePeakRpm > 0 ? `峰值转速 ${enginePeakRpm} RPM` : '单缸 / 直列四缸';
     }
     return canShotBest > 0 ? `最远纪录 ${canShotBest.toFixed(1)} 米` : '等待首次挑战';
   };
@@ -230,6 +289,8 @@ export const HomePortal: React.FC<HomePortalProps> = ({
                     <Package className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   ) : game.id === 'billiards' ? (
                     <CircleDot className="w-3.5 h-3.5 text-[#0F5132] shrink-0" />
+                  ) : game.id === 'engine' ? (
+                    <Flame className="w-3.5 h-3.5 text-orange-600 shrink-0" />
                   ) : (
                     <Crosshair className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                   )}
