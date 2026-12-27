@@ -11,7 +11,7 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { engineAudio } from './engine/engineAudio';
+import { engineAudio, MOTO_BRANDS, MotoBrandId } from './engine/engineAudio';
 import { renderEngineCanvas, stepGasParticles } from './engine/engineRenderer';
 import {
   EngineTelemetry,
@@ -229,6 +229,7 @@ export const EngineGame: React.FC<EngineGameProps> = ({ onStatsChange }) => {
   const [paused, setPaused] = useState<boolean>(false);
   const [showLabels, setShowLabels] = useState<boolean>(true);
   const [engineSoundOn, setEngineSoundOn] = useState<boolean>(true);
+  const [motoBrand, setMotoBrand] = useState<MotoBrandId>('kawasaki');
   const [pedalPressed, setPedalPressed] = useState<boolean>(false);
   const [cruiseThrottle, setCruiseThrottle] = useState<number>(0);
 
@@ -291,6 +292,16 @@ export const EngineGame: React.FC<EngineGameProps> = ({ onStatsChange }) => {
   useEffect(() => {
     engineAudio.setEnabled(engineSoundOn);
   }, [engineSoundOn]);
+
+  useEffect(() => {
+    engineAudio.setBrand(motoBrand);
+  }, [motoBrand]);
+
+  const selectBrand = useCallback((brand: MotoBrandId) => {
+    setMotoBrand(brand);
+    engineAudio.startOnGesture();
+    engineAudio.setBrand(brand);
+  }, []);
 
   // Throttle interaction helpers: works for both quick click/tap AND press-and-hold
   const pressThrottle = useCallback(() => {
@@ -523,6 +534,7 @@ export const EngineGame: React.FC<EngineGameProps> = ({ onStatsChange }) => {
   };
 
   const activeStrokeInfo = STROKE_INFO_MAP[telemetry.stroke];
+  const activeBrandSpec = MOTO_BRANDS.find((b) => b.id === motoBrand) ?? MOTO_BRANDS[1];
 
   return (
     <div className="flex flex-col gap-3 w-full max-w-[1440px] mx-auto pb-4">
@@ -643,6 +655,53 @@ export const EngineGame: React.FC<EngineGameProps> = ({ onStatsChange }) => {
           >
             <RotateCcw className="w-4 h-4" />
           </button>
+        </div>
+      </div>
+
+      {/* Brand Exhaust Sound Selector Strip */}
+      <div className="obsidian-glass rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2 text-xs text-slate-300 shrink-0">
+          <Volume2 className="w-4 h-4 text-amber-400" />
+          <span className="font-semibold text-slate-100">真实摩托声浪</span>
+          <span className="hidden sm:inline text-slate-400">
+            · {activeBrandSpec.brandEn} {activeBrandSpec.model} ({activeBrandSpec.engineTag})
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {MOTO_BRANDS.map((b) => {
+            const selected = motoBrand === b.id;
+            return (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => selectBrand(b.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                  selected
+                    ? 'text-white shadow-sm'
+                    : 'bg-slate-900/70 border-white/10 text-slate-400 hover:text-slate-100 hover:border-white/25'
+                }`}
+                style={
+                  selected
+                    ? {
+                        backgroundColor: `${b.color}28`,
+                        borderColor: `${b.color}AA`,
+                        boxShadow: `0 0 14px ${b.color}33`,
+                      }
+                    : undefined
+                }
+              >
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: b.color }}
+                />
+                <span>{b.brandCn}</span>
+                <span className="text-[10px] font-mono-num opacity-75 hidden md:inline">
+                  {b.model}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 

@@ -1,34 +1,117 @@
 import { soundFX } from '../../utils/sound';
 
-type EngineSampleKey = 'singleIdle' | 'inline4Idle' | 'inline4Rev';
+export type MotoBrandId = 'honda' | 'kawasaki' | 'yamaha' | 'suzuki' | 'ducati';
 
-const SAMPLE_URLS: Record<EngineSampleKey, string> = {
-  singleIdle: '/sounds/engine/moto-single-idle.wav',
-  inline4Idle: '/sounds/engine/moto-inline4-idle.wav',
-  inline4Rev: '/sounds/engine/moto-inline4-rev.wav',
-};
+export interface MotoBrandSpec {
+  id: MotoBrandId;
+  brandCn: string;
+  brandEn: string;
+  model: string;
+  engineTag: string;
+  color: string;
+  idleUrl: string;
+  revUrl: string;
+  /** Playback rate range [idleRate, maxRate] tuned to each real recording */
+  idleRateRange: [number, number];
+  revRateRange: [number, number];
+  revGainScale: number;
+}
+
+export const MOTO_BRANDS: MotoBrandSpec[] = [
+  {
+    id: 'honda',
+    brandCn: '本田',
+    brandEn: 'Honda',
+    model: 'CB400 VTEC',
+    engineTag: '直列四缸 · VTEC 丝滑高转',
+    color: '#EF4444',
+    idleUrl: '/sounds/engine/honda-idle.wav',
+    revUrl: '/sounds/engine/honda-rev.wav',
+    idleRateRange: [0.78, 2.55],
+    revRateRange: [0.82, 2.45],
+    revGainScale: 0.95,
+  },
+  {
+    id: 'kawasaki',
+    brandCn: '川崎',
+    brandEn: 'Kawasaki',
+    model: 'Ninja ZX-6R',
+    engineTag: '636cc 四缸 · 绵密仿赛尖啸',
+    color: '#22C55E',
+    idleUrl: '/sounds/engine/kawasaki-idle.wav',
+    revUrl: '/sounds/engine/kawasaki-rev.wav',
+    idleRateRange: [0.84, 2.85],
+    revRateRange: [0.54, 1.48],
+    revGainScale: 1.05,
+  },
+  {
+    id: 'yamaha',
+    brandCn: '雅马哈',
+    brandEn: 'Yamaha',
+    model: 'YZF-R6',
+    engineTag: '600cc 高转 · 声浪炸裂',
+    color: '#3B82F6',
+    idleUrl: '/sounds/engine/yamaha-idle.wav',
+    revUrl: '/sounds/engine/yamaha-rev.wav',
+    idleRateRange: [0.82, 2.75],
+    revRateRange: [0.68, 1.85],
+    revGainScale: 1.0,
+  },
+  {
+    id: 'suzuki',
+    brandCn: '铃木',
+    brandEn: 'Suzuki',
+    model: 'SV650',
+    engineTag: 'V型双缸 · 浑厚低扭马蹄音',
+    color: '#F59E0B',
+    idleUrl: '/sounds/engine/suzuki-idle.wav',
+    revUrl: '/sounds/engine/suzuki-rev.wav',
+    idleRateRange: [0.82, 2.75],
+    revRateRange: [0.68, 1.95],
+    revGainScale: 0.95,
+  },
+  {
+    id: 'ducati',
+    brandCn: '杜卡迪',
+    brandEn: 'Ducati',
+    model: 'Panigale V4',
+    engineTag: 'Desmo V4 · 意式暴躁咆哮',
+    color: '#DC2626',
+    idleUrl: '/sounds/engine/ducati-idle.wav',
+    revUrl: '/sounds/engine/ducati-rev.wav',
+    idleRateRange: [0.82, 2.65],
+    revRateRange: [0.52, 1.38],
+    revGainScale: 1.0,
+  },
+];
+
+const BRAND_MAP: Record<MotoBrandId, MotoBrandSpec> = Object.fromEntries(
+  MOTO_BRANDS.map((b) => [b.id, b])
+) as Record<MotoBrandId, MotoBrandSpec>;
+
+interface BrandBuffers {
+  idle: AudioBuffer;
+  rev: AudioBuffer;
+}
 
 /**
- * Sample-Based Real Motorcycle Engine Audio Engine.
- *
- * Uses real recorded motorcycle exhaust loops (Suzuki SV650 & Kawasaki ZX-6R, CC BY 3.0)
- * with dynamic RPM playbackRate pitch-tracking, idle-to-high-RPM dual-layer crossfading,
- * throttle-coupled lowpass filter opening, and redline rev-limiter stutter.
+ * Multi-Brand Real Recorded Motorcycle Audio Engine.
+ * Loads real WAV exhaust loops per manufacturer (Honda, Kawasaki, Yamaha, Suzuki, Ducati)
+ * with seamless RPM pitch tracking, idle-to-rev dual-layer crossfade, and redline limiter cut.
  */
 class EngineAudioSynth {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private throttleFilter: BiquadFilterNode | null = null;
 
-  private buffers: Partial<Record<EngineSampleKey, AudioBuffer>> = {};
-  private loading = false;
-  private loaded = false;
+  private bufferCache: Partial<Record<MotoBrandId, BrandBuffers>> = {};
+  private loadingBrands = new Set<MotoBrandId>();
 
-  // Looping sample sources & crossfade gains
-  private singleIdleSrc: AudioBufferSourceNode | null = null;
-  private singleIdleGain: GainNode | null = null;
-  private inline4IdleSrc: AudioBufferSourceNode | null = null;
-  private inline4IdleGain: GainNode | null = null;
+  private activeBrand: MotoBrandId = 'kawasaki';
+  private playingBrand: MotoBrandId | null = null;
+
+  private idleSrc: AudioBufferSourceNode | null = null;
+  private idleGain: GainNode | null = null;
   private revSrc: AudioBufferSourceNode | null = null;
   private revGain: GainNode | null = null;
 
@@ -48,102 +131,117 @@ class EngineAudioSynth {
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    if (!this.masterGain || !this.throttleFilter) {
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -10;
+      comp.knee.value = 12;
+      comp.ratio.value = 4;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.08;
+      comp.connect(this.ctx.destination);
+
+      const masterGain = this.ctx.createGain();
+      masterGain.gain.value = 0.0001;
+      masterGain.connect(comp);
+
+      const throttleFilter = this.ctx.createBiquadFilter();
+      throttleFilter.type = 'lowpass';
+      throttleFilter.frequency.value = 1800;
+      throttleFilter.Q.value = 0.7;
+      throttleFilter.connect(masterGain);
+
+      this.masterGain = masterGain;
+      this.throttleFilter = throttleFilter;
+    }
     return this.ctx;
   }
 
-  private async loadSamples(ctx: AudioContext) {
-    if (this.loaded || this.loading) return;
-    this.loading = true;
+  private async loadBrand(ctx: AudioContext, brand: MotoBrandId) {
+    if (this.bufferCache[brand] || this.loadingBrands.has(brand)) return;
+    this.loadingBrands.add(brand);
+    const spec = BRAND_MAP[brand];
     try {
-      const entries = Object.entries(SAMPLE_URLS) as [EngineSampleKey, string][];
-      await Promise.all(
-        entries.map(async ([key, url]) => {
-          if (this.buffers[key]) return;
-          const res = await fetch(url);
-          if (!res.ok) return;
-          const arr = await res.arrayBuffer();
-          this.buffers[key] = await ctx.decodeAudioData(arr);
-        })
-      );
-      this.loaded = Boolean(
-        this.buffers.singleIdle && this.buffers.inline4Idle && this.buffers.inline4Rev
-      );
-      if (this.loaded && this.wantsStart && !this.running) {
-        this.startLoops(ctx);
+      const [idleRes, revRes] = await Promise.all([fetch(spec.idleUrl), fetch(spec.revUrl)]);
+      if (!idleRes.ok || !revRes.ok) return;
+      const [idleArr, revArr] = await Promise.all([idleRes.arrayBuffer(), revRes.arrayBuffer()]);
+      const [idleBuf, revBuf] = await Promise.all([
+        ctx.decodeAudioData(idleArr),
+        ctx.decodeAudioData(revArr),
+      ]);
+      this.bufferCache[brand] = { idle: idleBuf, rev: revBuf };
+      if (this.wantsStart && this.activeBrand === brand) {
+        this.attachBrandLoops(ctx, brand);
       }
     } catch {
-      // ignore network/decode errors
+      // ignore fetch/decode errors
     } finally {
-      this.loading = false;
+      this.loadingBrands.delete(brand);
     }
   }
 
-  private startLoops(ctx: AudioContext) {
-    if (this.running || !this.loaded) return;
-    const singleBuf = this.buffers.singleIdle;
-    const inline4Buf = this.buffers.inline4Idle;
-    const revBuf = this.buffers.inline4Rev;
-    if (!singleBuf || !inline4Buf || !revBuf) return;
+  private stopCurrentSources() {
+    try {
+      this.idleSrc?.stop();
+      this.revSrc?.stop();
+    } catch {
+      // ignore
+    }
+    this.idleSrc?.disconnect();
+    this.revSrc?.disconnect();
+    this.idleGain?.disconnect();
+    this.revGain?.disconnect();
+    this.idleSrc = null;
+    this.revSrc = null;
+    this.idleGain = null;
+    this.revGain = null;
+    this.running = false;
+    this.playingBrand = null;
+  }
 
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -10;
-    comp.knee.value = 12;
-    comp.ratio.value = 4;
-    comp.attack.value = 0.003;
-    comp.release.value = 0.08;
-    comp.connect(ctx.destination);
+  private attachBrandLoops(ctx: AudioContext, brand: MotoBrandId) {
+    const bufs = this.bufferCache[brand];
+    if (!bufs || !this.throttleFilter) return;
+    if (this.running && this.playingBrand === brand) return;
 
-    const masterGain = ctx.createGain();
-    masterGain.gain.value = 0.0001;
-    masterGain.connect(comp);
+    this.stopCurrentSources();
 
-    // Warm lowpass that opens up wide when throttle is pressed
-    const throttleFilter = ctx.createBiquadFilter();
-    throttleFilter.type = 'lowpass';
-    throttleFilter.frequency.value = 1600;
-    throttleFilter.Q.value = 0.7;
-    throttleFilter.connect(masterGain);
+    const idleSrc = ctx.createBufferSource();
+    idleSrc.buffer = bufs.idle;
+    idleSrc.loop = true;
+    const idleGain = ctx.createGain();
+    idleGain.gain.value = 0.85;
+    idleSrc.connect(idleGain);
+    idleGain.connect(this.throttleFilter);
 
-    // Layer 1: Single-cyl / V-Twin deep motorcycle exhaust (Suzuki SV650)
-    const singleIdleSrc = ctx.createBufferSource();
-    singleIdleSrc.buffer = singleBuf;
-    singleIdleSrc.loop = true;
-    const singleIdleGain = ctx.createGain();
-    singleIdleGain.gain.value = 0.85;
-    singleIdleSrc.connect(singleIdleGain);
-    singleIdleGain.connect(throttleFilter);
-
-    // Layer 2: Inline-4 sportbike idle exhaust (Kawasaki ZX-6R)
-    const inline4IdleSrc = ctx.createBufferSource();
-    inline4IdleSrc.buffer = inline4Buf;
-    inline4IdleSrc.loop = true;
-    const inline4IdleGain = ctx.createGain();
-    inline4IdleGain.gain.value = 0.0;
-    inline4IdleSrc.connect(inline4IdleGain);
-    inline4IdleGain.connect(throttleFilter);
-
-    // Layer 3: High-RPM screaming sportbike exhaust roar (Kawasaki ZX-6R rev)
     const revSrc = ctx.createBufferSource();
-    revSrc.buffer = revBuf;
+    revSrc.buffer = bufs.rev;
     revSrc.loop = true;
     const revGain = ctx.createGain();
     revGain.gain.value = 0.0;
     revSrc.connect(revGain);
-    revGain.connect(throttleFilter);
+    revGain.connect(this.throttleFilter);
 
-    singleIdleSrc.start();
-    inline4IdleSrc.start();
+    idleSrc.start();
     revSrc.start();
 
-    this.masterGain = masterGain;
-    this.throttleFilter = throttleFilter;
-    this.singleIdleSrc = singleIdleSrc;
-    this.singleIdleGain = singleIdleGain;
-    this.inline4IdleSrc = inline4IdleSrc;
-    this.inline4IdleGain = inline4IdleGain;
+    this.idleSrc = idleSrc;
+    this.idleGain = idleGain;
     this.revSrc = revSrc;
     this.revGain = revGain;
+    this.playingBrand = brand;
     this.running = true;
+  }
+
+  setBrand(brand: MotoBrandId) {
+    this.activeBrand = brand;
+    if (!this.wantsStart) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    if (this.bufferCache[brand]) {
+      this.attachBrandLoops(ctx, brand);
+    } else {
+      this.loadBrand(ctx, brand);
+    }
   }
 
   setEnabled(val: boolean) {
@@ -157,14 +255,14 @@ class EngineAudioSynth {
     this.wantsStart = true;
     const ctx = this.ensureContext();
     if (!ctx) return;
-    if (this.loaded) {
-      this.startLoops(ctx);
+    if (this.bufferCache[this.activeBrand]) {
+      this.attachBrandLoops(ctx, this.activeBrand);
     } else {
-      this.loadSamples(ctx);
+      this.loadBrand(ctx, this.activeBrand);
     }
   }
 
-  update(rpm: number, throttle: number, timeScale: number, isInline4: boolean, paused: boolean) {
+  update(rpm: number, throttle: number, timeScale: number, _isInline4: boolean, paused: boolean) {
     if (soundFX.muted || !this.enabled || paused || timeScale < 0.25) {
       if (this.masterGain && this.ctx) {
         this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.06);
@@ -172,8 +270,12 @@ class EngineAudioSynth {
       return;
     }
 
-    if (this.wantsStart && !this.running && this.ctx && this.loaded) {
-      this.startLoops(this.ctx);
+    if (this.wantsStart && this.ctx && this.playingBrand !== this.activeBrand) {
+      if (this.bufferCache[this.activeBrand]) {
+        this.attachBrandLoops(this.ctx, this.activeBrand);
+      } else {
+        this.loadBrand(this.ctx, this.activeBrand);
+      }
     }
 
     if (
@@ -181,67 +283,62 @@ class EngineAudioSynth {
       !this.ctx ||
       !this.masterGain ||
       !this.throttleFilter ||
-      !this.singleIdleSrc ||
-      !this.singleIdleGain ||
-      !this.inline4IdleSrc ||
-      !this.inline4IdleGain ||
+      !this.idleSrc ||
+      !this.idleGain ||
       !this.revSrc ||
       !this.revGain
     ) {
       return;
     }
 
+    const spec = BRAND_MAP[this.activeBrand];
     const now = this.ctx.currentTime;
     const rpmNorm = Math.min(1, Math.max(0, (rpm - 850) / 7000));
 
-    // Smooth pitch tracking of the real recorded loops
-    // Idle samples were recorded around ~1200 RPM, so at 850 RPM rate ~0.82, climbing cleanly to ~2.8-3.0 at redline
-    const singleRate = Math.max(0.55, (0.82 + Math.pow(rpmNorm, 0.92) * 2.15) * timeScale);
-    const inline4Rate = Math.max(0.55, (0.84 + Math.pow(rpmNorm, 0.9) * 2.05) * timeScale);
-    // High-rev roar sample was recorded at mid-high RPM (~5500 RPM), so rate spans 0.52 -> 1.48
-    const revRate = Math.max(0.45, (0.52 + rpmNorm * 0.96) * timeScale);
+    const [idleMin, idleMax] = spec.idleRateRange;
+    const [revMin, revMax] = spec.revRateRange;
 
-    this.singleIdleSrc.playbackRate.setTargetAtTime(singleRate, now, 0.03);
-    this.inline4IdleSrc.playbackRate.setTargetAtTime(inline4Rate, now, 0.03);
+    const idleRate = Math.max(0.45, (idleMin + Math.pow(rpmNorm, 0.9) * (idleMax - idleMin)) * timeScale);
+    const revRate = Math.max(0.42, (revMin + rpmNorm * (revMax - revMin)) * timeScale);
+
+    this.idleSrc.playbackRate.setTargetAtTime(idleRate, now, 0.03);
     this.revSrc.playbackRate.setTargetAtTime(revRate, now, 0.03);
 
-    // Crossfade between idle sample and high-RPM roar sample as RPM & throttle climb
-    const revBlend = Math.min(1, Math.max(0, (rpmNorm - 0.18) * 1.15 + throttle * 0.28));
-    const idleMix = Math.cos(revBlend * Math.PI * 0.44);
-    const revMix = Math.sin(revBlend * Math.PI * 0.5) * (isInline4 ? 1.05 : 0.78);
+    // Smooth crossfade from idle recording into high-RPM rev recording
+    const revBlend = Math.min(1, Math.max(0, (rpmNorm - 0.16) * 1.12 + throttle * 0.28));
+    const idleMix = Math.cos(revBlend * Math.PI * 0.45) * 0.95;
+    const revMix = Math.sin(revBlend * Math.PI * 0.5) * spec.revGainScale;
 
-    this.singleIdleGain.gain.setTargetAtTime(isInline4 ? 0.0 : idleMix * 0.95, now, 0.05);
-    this.inline4IdleGain.gain.setTargetAtTime(isInline4 ? idleMix * 0.95 : 0.0, now, 0.05);
+    this.idleGain.gain.setTargetAtTime(idleMix, now, 0.05);
     this.revGain.gain.setTargetAtTime(revMix, now, 0.05);
 
-    // Throttle opening dramatically opens the exhaust tone brightness
-    const cutoff = 1150 + throttle * 5200 + rpmNorm * 4200;
+    const cutoff = 1150 + throttle * 5200 + rpmNorm * 4400;
     this.throttleFilter.frequency.setTargetAtTime(cutoff, now, 0.045);
 
-    // Redline ignition-cut rev-limiter stutter ("braaap-pap-pap-pap!")
+    // Redline ignition-cut rev-limiter stutter
     let limiterCut = 1.0;
     if (rpm > 7640 && throttle > 0.85) {
       limiterCut = Math.sin(now * 92) > -0.15 ? 1.0 : 0.16;
     }
 
-    const vol = (0.34 + rpmNorm * 0.26 + throttle * 0.24) * limiterCut;
+    const vol = (0.34 + rpmNorm * 0.25 + throttle * 0.24) * limiterCut;
     this.masterGain.gain.setTargetAtTime(vol, now, 0.03);
   }
 
-  /** Plays a short authentic exhaust thump slice from the real recording during slow-motion ignition */
+  /** Plays a short authentic exhaust thump slice from the selected brand during slow-motion ignition */
   triggerSparkPop(intensity = 0.7) {
     if (soundFX.muted || !this.enabled) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
-    const buf = this.buffers.singleIdle;
-    if (!buf) {
-      this.loadSamples(ctx);
+    const bufs = this.bufferCache[this.activeBrand];
+    if (!bufs) {
+      this.loadBrand(ctx, this.activeBrand);
       return;
     }
 
     const now = ctx.currentTime;
     const src = ctx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = bufs.idle;
     src.playbackRate.setValueAtTime(0.68, now);
 
     const gain = ctx.createGain();
@@ -251,28 +348,12 @@ class EngineAudioSynth {
 
     src.connect(gain);
     gain.connect(ctx.destination);
-    src.start(now, Math.random() * 1.2, 0.24);
+    src.start(now, Math.random() * 1.1, 0.24);
   }
 
   stop() {
     this.wantsStart = false;
-    if (!this.running) return;
-    try {
-      this.singleIdleSrc?.stop();
-      this.inline4IdleSrc?.stop();
-      this.revSrc?.stop();
-    } catch {
-      // ignore already stopped
-    }
-    this.singleIdleSrc = null;
-    this.singleIdleGain = null;
-    this.inline4IdleSrc = null;
-    this.inline4IdleGain = null;
-    this.revSrc = null;
-    this.revGain = null;
-    this.throttleFilter = null;
-    this.masterGain = null;
-    this.running = false;
+    this.stopCurrentSources();
   }
 }
 
