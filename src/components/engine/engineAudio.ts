@@ -1,6 +1,6 @@
 import { soundFX } from '../../utils/sound';
 
-export type MotoBrandId = 'honda' | 'kawasaki' | 'yamaha' | 'suzuki' | 'ducati';
+export type MotoBrandId = 'honda' | 'kawasaki' | 'yamaha' | 'suzuki' | 'vstrom1050' | 'ducati';
 
 export interface MotoBrandSpec {
   id: MotoBrandId;
@@ -69,6 +69,19 @@ export const MOTO_BRANDS: MotoBrandSpec[] = [
     idleRateRange: [0.85, 2.95],
     revRateRange: [0.72, 2.25],
     revGainScale: 1.05,
+  },
+  {
+    id: 'vstrom1050',
+    brandCn: '铃木 ADV',
+    brandEn: 'Suzuki',
+    model: 'V-Strom 1050DE',
+    engineTag: '1037cc 90° V型双缸 · 浑厚探险马蹄音',
+    color: '#EAB308',
+    idleUrl: '/sounds/engine/vstrom1050-idle.wav',
+    revUrl: '/sounds/engine/vstrom1050-rev.wav',
+    idleRateRange: [0.86, 2.55],
+    revRateRange: [0.76, 1.98],
+    revGainScale: 1.0,
   },
   {
     id: 'ducati',
