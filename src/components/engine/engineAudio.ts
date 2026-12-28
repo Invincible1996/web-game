@@ -1,9 +1,22 @@
 import { soundFX } from '../../utils/sound';
 
-export type MotoBrandId = 'honda' | 'kawasaki' | 'z900rs' | 'yamaha' | 'suzuki' | 'vstrom1050' | 'ducati';
+export type MotoBrandId =
+  | 'honda'
+  | 'kawasaki'
+  | 'z900rs'
+  | 'yamaha'
+  | 'suzuki'
+  | 'vstrom1050'
+  | 'ducati'
+  | 'scania'
+  | 'volvo'
+  | 'daf';
+
+export type VehicleCategory = 'moto' | 'truck';
 
 export interface MotoBrandSpec {
   id: MotoBrandId;
+  category: VehicleCategory;
   brandCn: string;
   brandEn: string;
   model: string;
@@ -20,6 +33,7 @@ export interface MotoBrandSpec {
 export const MOTO_BRANDS: MotoBrandSpec[] = [
   {
     id: 'honda',
+    category: 'moto',
     brandCn: '本田',
     brandEn: 'Honda',
     model: 'CB400 VTEC',
@@ -33,6 +47,7 @@ export const MOTO_BRANDS: MotoBrandSpec[] = [
   },
   {
     id: 'kawasaki',
+    category: 'moto',
     brandCn: '川崎',
     brandEn: 'Kawasaki',
     model: 'Ninja ZX-6R',
@@ -46,6 +61,7 @@ export const MOTO_BRANDS: MotoBrandSpec[] = [
   },
   {
     id: 'z900rs',
+    category: 'moto',
     brandCn: '川崎复古',
     brandEn: 'Kawasaki',
     model: 'Z900RS 原厂',
@@ -59,6 +75,7 @@ export const MOTO_BRANDS: MotoBrandSpec[] = [
   },
   {
     id: 'yamaha',
+    category: 'moto',
     brandCn: '雅马哈',
     brandEn: 'Yamaha',
     model: 'YZF-R6',
@@ -72,6 +89,7 @@ export const MOTO_BRANDS: MotoBrandSpec[] = [
   },
   {
     id: 'suzuki',
+    category: 'moto',
     brandCn: '铃木',
     brandEn: 'Suzuki',
     model: 'Hayabusa 隼',
@@ -85,6 +103,7 @@ export const MOTO_BRANDS: MotoBrandSpec[] = [
   },
   {
     id: 'vstrom1050',
+    category: 'moto',
     brandCn: '铃木 ADV',
     brandEn: 'Suzuki',
     model: 'V-Strom 1050DE 原厂',
@@ -98,6 +117,7 @@ export const MOTO_BRANDS: MotoBrandSpec[] = [
   },
   {
     id: 'ducati',
+    category: 'moto',
     brandCn: '杜卡迪',
     brandEn: 'Ducati',
     model: 'Panigale V4',
@@ -108,6 +128,48 @@ export const MOTO_BRANDS: MotoBrandSpec[] = [
     idleRateRange: [0.82, 2.65],
     revRateRange: [0.52, 1.38],
     revGainScale: 1.0,
+  },
+  {
+    id: 'scania',
+    category: 'truck',
+    brandCn: '斯堪尼亚',
+    brandEn: 'Scania',
+    model: 'NextGen R440',
+    engineTag: 'DC13 12.7L 柴油重卡 · 欧卡外录',
+    color: '#0EA5E9',
+    idleUrl: '/sounds/engine/scania-idle.wav',
+    revUrl: '/sounds/engine/scania-rev.wav',
+    idleRateRange: [0.88, 1.65],
+    revRateRange: [0.72, 1.38],
+    revGainScale: 1.05,
+  },
+  {
+    id: 'volvo',
+    category: 'truck',
+    brandCn: '沃尔沃',
+    brandEn: 'Volvo',
+    model: 'FH13 460',
+    engineTag: 'D13 12.8L 直列六缸柴油 · 欧卡外录',
+    color: '#38BDF8',
+    idleUrl: '/sounds/engine/volvo-idle.wav',
+    revUrl: '/sounds/engine/volvo-rev.wav',
+    idleRateRange: [0.88, 1.62],
+    revRateRange: [0.72, 1.35],
+    revGainScale: 1.05,
+  },
+  {
+    id: 'daf',
+    category: 'truck',
+    brandCn: '达夫',
+    brandEn: 'DAF',
+    model: 'XF 105.510',
+    engineTag: 'Paccar MX-13 12.9L 柴油 · 欧卡外录',
+    color: '#FB923C',
+    idleUrl: '/sounds/engine/daf-idle.wav',
+    revUrl: '/sounds/engine/daf-rev.wav',
+    idleRateRange: [0.88, 1.62],
+    revRateRange: [0.72, 1.35],
+    revGainScale: 1.05,
   },
 ];
 

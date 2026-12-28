@@ -658,50 +658,103 @@ export const EngineGame: React.FC<EngineGameProps> = ({ onStatsChange }) => {
         </div>
       </div>
 
-      {/* Brand Exhaust Sound Selector Strip */}
-      <div className="obsidian-glass rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2 text-xs text-slate-300 shrink-0">
-          <Volume2 className="w-4 h-4 text-amber-400" />
-          <span className="font-semibold text-slate-100">真实摩托声浪</span>
-          <span className="hidden sm:inline text-slate-400">
-            · {activeBrandSpec.brandEn} {activeBrandSpec.model} ({activeBrandSpec.engineTag})
+      {/* Brand Exhaust Sound Selector Strip (Motorcycles + Heavy Trucks) */}
+      <div className="obsidian-glass rounded-2xl px-3.5 py-2.5 flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+          <div className="flex items-center gap-2 min-w-0">
+            <Volume2 className="w-4 h-4 text-amber-400 shrink-0" />
+            <span className="font-semibold text-slate-100 shrink-0">真实引擎声浪</span>
+            <span className="hidden sm:inline text-slate-400 truncate">
+              · {activeBrandSpec.brandEn} {activeBrandSpec.model} ({activeBrandSpec.engineTag})
+            </span>
+          </div>
+          <span className="text-[11px] font-mono-num text-slate-400 shrink-0">
+            {activeBrandSpec.category === 'truck' ? '重卡柴油模式' : '摩托车模式'}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {MOTO_BRANDS.map((b) => {
-            const selected = motoBrand === b.id;
-            return (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => selectBrand(b.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
-                  selected
-                    ? 'text-white shadow-sm'
-                    : 'bg-slate-900/70 border-white/10 text-slate-400 hover:text-slate-100 hover:border-white/25'
-                }`}
-                style={
-                  selected
-                    ? {
-                        backgroundColor: `${b.color}28`,
-                        borderColor: `${b.color}AA`,
-                        boxShadow: `0 0 14px ${b.color}33`,
-                      }
-                    : undefined
-                }
-              >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: b.color }}
-                />
-                <span>{b.brandCn}</span>
-                <span className="text-[10px] font-mono-num opacity-75 hidden md:inline">
-                  {b.model}
-                </span>
-              </button>
-            );
-          })}
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-2">
+          {/* Motorcycles */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mr-0.5">
+              摩托
+            </span>
+            {MOTO_BRANDS.filter((b) => b.category === 'moto').map((b) => {
+              const selected = motoBrand === b.id;
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => selectBrand(b.id)}
+                  className={`px-2.5 py-1 rounded-xl text-xs font-semibold border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                    selected
+                      ? 'text-white shadow-sm'
+                      : 'bg-slate-900/70 border-white/10 text-slate-400 hover:text-slate-100 hover:border-white/25'
+                  }`}
+                  style={
+                    selected
+                      ? {
+                          backgroundColor: `${b.color}28`,
+                          borderColor: `${b.color}AA`,
+                          boxShadow: `0 0 14px ${b.color}33`,
+                        }
+                      : undefined
+                  }
+                >
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: b.color }}
+                  />
+                  <span>{b.brandCn}</span>
+                  <span className="text-[10px] font-mono-num opacity-75 hidden md:inline">
+                    {b.model}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="hidden sm:block h-4 w-px bg-white/10 mx-0.5" aria-hidden="true" />
+
+          {/* Heavy Trucks */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-400/80 mr-0.5">
+              重卡
+            </span>
+            {MOTO_BRANDS.filter((b) => b.category === 'truck').map((b) => {
+              const selected = motoBrand === b.id;
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => selectBrand(b.id)}
+                  className={`px-2.5 py-1 rounded-xl text-xs font-semibold border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                    selected
+                      ? 'text-white shadow-sm'
+                      : 'bg-slate-900/70 border-white/10 text-slate-400 hover:text-slate-100 hover:border-white/25'
+                  }`}
+                  style={
+                    selected
+                      ? {
+                          backgroundColor: `${b.color}28`,
+                          borderColor: `${b.color}AA`,
+                          boxShadow: `0 0 14px ${b.color}33`,
+                        }
+                      : undefined
+                  }
+                >
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: b.color }}
+                  />
+                  <span>{b.brandCn}</span>
+                  <span className="text-[10px] font-mono-num opacity-75 hidden md:inline">
+                    {b.model}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
