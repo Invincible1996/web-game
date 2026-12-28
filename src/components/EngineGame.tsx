@@ -27,6 +27,18 @@ import {
 } from './engine/engineTypes';
 
 const ENGINE_STATS_KEY = 'engine_sim_stats_v1';
+const THROTTLE_SENS_KEY = 'engine_throttle_sensitivity_v1';
+
+function loadThrottleSensitivity(): number {
+  try {
+    const raw = localStorage.getItem(THROTTLE_SENS_KEY);
+    const val = raw ? parseFloat(raw) : 1.0;
+    if (!Number.isFinite(val)) return 1.0;
+    return Math.max(0.2, Math.min(2.5, val));
+  } catch {
+    return 1.0;
+  }
+}
 
 export interface EngineStats {
   peakRpm: number;
@@ -232,6 +244,9 @@ export const EngineGame: React.FC<EngineGameProps> = ({ onStatsChange }) => {
   const [motoBrand, setMotoBrand] = useState<MotoBrandId>('kawasaki');
   const [pedalPressed, setPedalPressed] = useState<boolean>(false);
   const [cruiseThrottle, setCruiseThrottle] = useState<number>(0);
+  const [throttleSensitivity, setThrottleSensitivity] = useState<number>(() =>
+    loadThrottleSensitivity()
+  );
 
   // Physics mutable ref for 60fps smooth loop without React re-render jitter
   const simRef = useRef({
@@ -241,6 +256,7 @@ export const EngineGame: React.FC<EngineGameProps> = ({ onStatsChange }) => {
     blipBoost: 0,
     pedalHeld: false,
     cruiseThrottle: 0,
+    throttleSensitivity: loadThrottleSensitivity(),
     timeScale: 1,
     paused: false,
     viewMode: 'single' as EngineViewMode,
@@ -290,6 +306,15 @@ export const EngineGame: React.FC<EngineGameProps> = ({ onStatsChange }) => {
   }, [cruiseThrottle]);
 
   useEffect(() => {
+    simRef.current.throttleSensitivity = throttleSensitivity;
+    try {
+      localStorage.setItem(THROTTLE_SENS_KEY, String(throttleSensitivity));
+    } catch {
+      // ignore storage errors
+    }
+  }, [throttleSensitivity]);
+
+  useEffect(() => {
     engineAudio.setEnabled(engineSoundOn);
   }, [engineSoundOn]);
 
@@ -307,8 +332,10 @@ export const EngineGame: React.FC<EngineGameProps> = ({ onStatsChange }) => {
   const pressThrottle = useCallback(() => {
     engineAudio.startOnGesture();
     simRef.current.pedalHeld = true;
-    // Immediate rev-blip boost so even a single quick click makes the cylinder surge noticeably!
-    simRef.current.blipBoost = Math.min(1, simRef.current.blipBoost + 0.72);
+    // Scale quick-tap blip boost by throttle sensitivity so low feels gentle & high snaps aggressively
+    const sens = simRef.current.throttleSensitivity;
+    const blipAdd = Math.min(1, 0.18 + 0.54 * sens);
+    simRef.current.blipBoost = Math.min(1, simRef.current.blipBoost + blipAdd);
     if (simRef.current.paused) {
       setPaused(false);
     }
@@ -372,8 +399,10 @@ export const EngineGame: React.FC<EngineGameProps> = ({ onStatsChange }) => {
       const s = simRef.current;
 
       // Decay quick-click rev blip smoothly
+      const sens = s.throttleSensitivity;
       if (s.blipBoost > 0) {
-        s.blipBoost = Math.max(0, s.blipBoost - dt * 1.15);
+        const decayRate = sens < 0.7 ? 0.95 : 1.15;
+        s.blipBoost = Math.max(0, s.blipBoost - dt * decayRate);
       }
 
       // Target throttle = max(held pedal, quick-click blip, cruise slider)
@@ -381,8 +410,8 @@ export const EngineGame: React.FC<EngineGameProps> = ({ onStatsChange }) => {
         ? 1.0
         : Math.max(s.blipBoost, s.cruiseThrottle);
 
-      // Smooth throttle valve actuator response
-      const throttleLerp = targetThrottle > s.throttle ? 14 : 6.5;
+      // Smooth throttle valve actuator response scaled by user sensitivity
+      const throttleLerp = targetThrottle > s.throttle ? 4.5 + 9.5 * sens : 6.5;
       s.throttle += (targetThrottle - s.throttle) * Math.min(1, dt * throttleLerp);
 
       if (!s.paused) {
@@ -391,8 +420,9 @@ export const EngineGame: React.FC<EngineGameProps> = ({ onStatsChange }) => {
         const maxRpm = 7850;
         const targetRpm = idleRpm + s.throttle * (maxRpm - idleRpm);
 
-        // Faster rev-up under throttle, realistic engine braking deceleration off throttle
-        const accelRate = targetRpm > s.rpm ? 3.8 + s.throttle * 2.4 : 1.75;
+        // Faster rev-up under throttle (scaled by sensitivity), realistic engine braking deceleration off throttle
+        const accelRate =
+          targetRpm > s.rpm ? (1.4 + 2.4 * sens) + s.throttle * (1.2 + 1.2 * sens) : 1.75;
         s.rpm += (targetRpm - s.rpm) * Math.min(1, dt * accelRate);
 
         // Soft rev limiter bounce near 7800 RPM when floored
@@ -905,6 +935,45 @@ export const EngineGame: React.FC<EngineGameProps> = ({ onStatsChange }) => {
                   if (paused) setPaused(false);
                 }}
                 className="w-full accent-amber-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+              />
+            </div>
+
+            {/* W / Throttle Sensitivity Control */}
+            <div className="obsidian-well rounded-xl px-3 py-2.5 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-400">W / 油门灵敏度</span>
+                <div className="flex items-center gap-1.5">
+                  {[
+                    { label: '柔和', val: 0.4 },
+                    { label: '标准', val: 1.0 },
+                    { label: '暴躁', val: 2.0 },
+                  ].map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => setThrottleSensitivity(p.val)}
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
+                        Math.abs(throttleSensitivity - p.val) < 0.05
+                          ? 'bg-sky-500/25 text-sky-300 border border-sky-400/40'
+                          : 'bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-white/5'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                  <span className="font-mono-num font-bold text-sky-300 w-9 text-right">
+                    {throttleSensitivity.toFixed(1)}×
+                  </span>
+                </div>
+              </div>
+              <input
+                type="range"
+                min={0.2}
+                max={2.5}
+                step={0.1}
+                value={throttleSensitivity}
+                onChange={(e) => setThrottleSensitivity(Number(e.target.value))}
+                className="w-full accent-sky-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
               />
             </div>
 
