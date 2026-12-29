@@ -10,7 +10,10 @@ export type MotoBrandId =
   | 'ducati'
   | 'scania'
   | 'volvo'
-  | 'daf';
+  | 'daf'
+  | 'benz'
+  | 'man'
+  | 'renault';
 
 export type VehicleCategory = 'moto' | 'truck';
 
@@ -167,6 +170,48 @@ export const MOTO_BRANDS: MotoBrandSpec[] = [
     color: '#FB923C',
     idleUrl: '/sounds/engine/daf-idle.wav',
     revUrl: '/sounds/engine/daf-rev.wav',
+    idleRateRange: [0.88, 1.62],
+    revRateRange: [0.72, 1.35],
+    revGainScale: 1.05,
+  },
+  {
+    id: 'benz',
+    category: 'truck',
+    brandCn: '奔驰',
+    brandEn: 'Mercedes-Benz',
+    model: 'Actros 1855 V8',
+    engineTag: 'OM502LA 15.9L V8 柴油 · 欧卡外录',
+    color: '#94A3B8',
+    idleUrl: '/sounds/engine/benz-idle.wav',
+    revUrl: '/sounds/engine/benz-rev.wav',
+    idleRateRange: [0.88, 1.65],
+    revRateRange: [0.72, 1.38],
+    revGainScale: 1.05,
+  },
+  {
+    id: 'man',
+    category: 'truck',
+    brandCn: '曼恩',
+    brandEn: 'MAN',
+    model: 'TGX 680 V8',
+    engineTag: 'D2868 16.2L V8 柴油 · 欧卡外录',
+    color: '#E11D48',
+    idleUrl: '/sounds/engine/man-idle.wav',
+    revUrl: '/sounds/engine/man-rev.wav',
+    idleRateRange: [0.88, 1.65],
+    revRateRange: [0.72, 1.38],
+    revGainScale: 1.05,
+  },
+  {
+    id: 'renault',
+    category: 'truck',
+    brandCn: '雷诺',
+    brandEn: 'Renault',
+    model: 'Range T 460',
+    engineTag: 'DTI 11 10.8L 直列六缸柴油 · 欧卡外录',
+    color: '#FACC15',
+    idleUrl: '/sounds/engine/renault-idle.wav',
+    revUrl: '/sounds/engine/renault-rev.wav',
     idleRateRange: [0.88, 1.62],
     revRateRange: [0.72, 1.35],
     revGainScale: 1.05,
