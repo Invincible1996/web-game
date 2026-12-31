@@ -420,14 +420,54 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       const cue = sim.balls[0];
       if (!cue || cue.pocketed) return;
 
+      const ballR = getBallR(sim.mode);
+
+      // In Snooker, if the player shoots without clicking a nomination/free-ball button first,
+      // automatically nominate the intended ball along the aim line (matching WPBSA "obvious ball" rule)
+      // so dragging or striking is never blocked.
       if (sim.mode === 'snooker' && sim.turn === 'player') {
+        const dirX = Math.cos(angle);
+        const dirY = Math.sin(angle);
+        const aimRay = castTableRay(cue.x, cue.y, dirX, dirY, sim.balls, new Set([0]), ballR);
+
         if (sim.snookerFreeBall && sim.snookerFreeBallNum === null) {
-          setStatusBanner('请先指定一颗自由球（点击台面非目标球或上方按钮）后再击球');
-          return;
-        }
-        if (!sim.snookerFreeBall && sim.snookerTarget === 'color' && sim.snookerNominatedColor === null) {
-          setStatusBanner('请先指定目标彩球（点击记分牌彩球或台面彩球）后再击球');
-          return;
+          if (aimRay.hitBall && !isLegalSnookerTarget(aimRay.hitBall.num, sim.snookerTarget)) {
+            sim.snookerFreeBallNum = aimRay.hitBall.num;
+          } else {
+            const candidates = sim.balls.filter(
+              (b) => !b.pocketed && b.num !== 0 && !isLegalSnookerTarget(b.num, sim.snookerTarget)
+            );
+            if (candidates.length > 0) {
+              const best = candidates.reduce((a, b) => {
+                const da = Math.abs(Math.atan2(Math.sin(Math.atan2(a.y - cue.y, a.x - cue.x) - angle), Math.cos(Math.atan2(a.y - cue.y, a.x - cue.x) - angle)));
+                const db = Math.abs(Math.atan2(Math.sin(Math.atan2(b.y - cue.y, b.x - cue.x) - angle), Math.cos(Math.atan2(b.y - cue.y, b.x - cue.x) - angle)));
+                return da <= db ? a : b;
+              });
+              sim.snookerFreeBallNum = best.num;
+            }
+          }
+          syncSnookerUI();
+        } else if (
+          !sim.snookerFreeBall &&
+          sim.snookerTarget === 'color' &&
+          sim.snookerNominatedColor === null
+        ) {
+          if (aimRay.hitBall && isSnookerColor(aimRay.hitBall.num)) {
+            sim.snookerNominatedColor = aimRay.hitBall.num;
+          } else {
+            const colorCandidates = sim.balls.filter((b) => !b.pocketed && isSnookerColor(b.num));
+            if (colorCandidates.length > 0) {
+              const best = colorCandidates.reduce((a, b) => {
+                const da = Math.abs(Math.atan2(Math.sin(Math.atan2(a.y - cue.y, a.x - cue.x) - angle), Math.cos(Math.atan2(a.y - cue.y, a.x - cue.x) - angle)));
+                const db = Math.abs(Math.atan2(Math.sin(Math.atan2(b.y - cue.y, b.x - cue.x) - angle), Math.cos(Math.atan2(b.y - cue.y, b.x - cue.x) - angle)));
+                return da <= db ? a : b;
+              });
+              if (isSnookerColor(best.num)) {
+                sim.snookerNominatedColor = best.num;
+              }
+            }
+          }
+          syncSnookerUI();
         }
       }
 
@@ -452,8 +492,6 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         });
         setSoloUndoCount(soloHistoryRef.current.length);
       }
-
-      const ballR = getBallR(sim.mode);
 
       if (sim.mode === 'snooker') {
         sim.snookerPreShotSnapshot = {
@@ -541,7 +579,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       setPhase('shooting');
       soundFX.cueStrike(clampedPower, getTablePan(cue.x));
     },
-    []
+    [syncSnookerUI]
   );
 
   const scheduleAiTurn = useCallback(
@@ -3746,8 +3784,8 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       const cue = sim.balls[0];
       const ballR = getBallR(sim.mode);
 
-      // In Snooker, allow clicking a color ball directly on the table to nominate it,
-      // or clicking any non-target ball on the table to pick it as a Free Ball.
+      // In Snooker, clicking directly on a color/free ball selects it; clicking anywhere else
+      // immediately allows normal aiming & dragging (auto-nominating from the aim line on strike).
       if (sim.mode === 'snooker') {
         if (sim.snookerFreeBall && sim.snookerFreeBallNum === null) {
           const clicked = sim.balls.find(
@@ -3755,28 +3793,27 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
               !b.pocketed &&
               b.num !== 0 &&
               !isLegalSnookerTarget(b.num, sim.snookerTarget) &&
-              Math.hypot(lx - b.x, ly - b.y) <= ballR + 10
+              Math.hypot(lx - b.x, ly - b.y) <= ballR + 8
           );
           if (clicked) {
             handleSelectFreeBall(clicked.num);
             return;
           }
-          setStatusBanner('请先点击台面任意非目标球或上方按钮指定一颗自由球');
-          return;
-        }
-        if (!sim.snookerFreeBall && sim.snookerTarget === 'color' && sim.snookerNominatedColor === null) {
+        } else if (
+          !sim.snookerFreeBall &&
+          sim.snookerTarget === 'color' &&
+          sim.snookerNominatedColor === null
+        ) {
           const clickedColor = sim.balls.find(
             (b) =>
               !b.pocketed &&
               isSnookerColor(b.num) &&
-              Math.hypot(lx - b.x, ly - b.y) <= ballR + 10
+              Math.hypot(lx - b.x, ly - b.y) <= ballR + 8
           );
           if (clickedColor && isSnookerColor(clickedColor.num)) {
             handleNominateColor(clickedColor.num);
             return;
           }
-          setStatusBanner('请先指定目标彩球（点击记分牌彩球或台面彩球）后再击球');
-          return;
         }
       }
       if (
@@ -4518,10 +4555,10 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
                 <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#091018]/92 backdrop-blur-md border border-emerald-400/45 shadow-[0_8px_28px_rgba(0,0,0,0.65)]">
                   <span className="text-xs font-semibold text-emerald-300 whitespace-nowrap">
                     {snookerHud.freeBall
-                      ? '指定自由球：'
+                      ? '瞄准即选自由球，或点选：'
                       : snookerHud.nominatedColor
                         ? `已指定 ${getSnookerBallName(snookerHud.nominatedColor)}（可切换）：`
-                        : '请指定目标彩球：'}
+                        : '瞄准即指定彩球，或点选：'}
                   </span>
                   <div className="flex items-center gap-1.5">
                     {SNOOKER_COLOR_ORDER.map((num) => {
