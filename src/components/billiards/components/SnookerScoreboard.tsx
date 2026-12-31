@@ -1,10 +1,11 @@
 import React from 'react';
-import { Bot, User } from 'lucide-react';
+import { Bot, Flag, User } from 'lucide-react';
 import { SNOOKER_COLOR_ORDER, SNOOKER_COLOR_SPOTS } from '../constants';
-import { PlayPhase, SnookerHud, TurnOwner } from '../types';
+import { PlayPhase, SnookerColorNum, SnookerHud, TurnOwner } from '../types';
 import {
   getSnookerBallName,
   getSnookerTargetLabel,
+  isLegalSnookerTarget,
   isSnookerColor,
   isSnookerRed,
 } from '../utils';
@@ -14,6 +15,9 @@ interface SnookerScoreboardProps {
   turn: TurnOwner;
   phase: PlayPhase;
   pocketedSnapshot: number[];
+  onNominateColor?: (colorNum: SnookerColorNum) => void;
+  onSelectFreeBall?: (ballNum: number) => void;
+  onConcede?: () => void;
 }
 
 export const SnookerScoreboard: React.FC<SnookerScoreboardProps> = ({
@@ -21,11 +25,17 @@ export const SnookerScoreboard: React.FC<SnookerScoreboardProps> = ({
   turn,
   phase,
   pocketedSnapshot,
+  onNominateColor,
+  onSelectFreeBall,
+  onConcede,
 }) => {
   const diff = snookerHud.playerScore - snookerHud.aiScore;
   const isSnookeredScore =
     !snookerHud.respottedBlack && Math.abs(diff) > snookerHud.remainingPoints;
   const breakBallsTail = snookerHud.breakBalls.slice(-18);
+  const canPlayerNominate =
+    turn === 'player' && phase === 'aiming' && !snookerHud.freeBall && snookerHud.target === 'color';
+  const canPlayerPickFreeBall = turn === 'player' && phase === 'aiming' && snookerHud.freeBall;
 
   return (
     <section
@@ -122,6 +132,31 @@ export const SnookerScoreboard: React.FC<SnookerScoreboardProps> = ({
                 </span>
               )
             )}
+            {snookerHud.freeBall && (
+              <span className="px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-400/45 font-semibold whitespace-nowrap">
+                自由球
+              </span>
+            )}
+            {snookerHud.touchingBallNames.length > 0 && (
+              <span className="px-2 py-0.5 rounded-md bg-violet-500/20 text-violet-200 border border-violet-400/40 font-semibold whitespace-nowrap">
+                贴球：{snookerHud.touchingBallNames.join('/')}
+              </span>
+            )}
+            {phase !== 'game-over' && onConcede && (
+              <button
+                type="button"
+                onClick={onConcede}
+                title="主动认输并结束本局"
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium transition-colors whitespace-nowrap ${
+                  diff < 0 && isSnookeredScore
+                    ? 'bg-rose-500/20 text-rose-200 border-rose-400/50 hover:bg-rose-500/30'
+                    : 'bg-slate-800/75 text-slate-400 border-slate-700/80 hover:text-rose-300 hover:border-rose-500/40'
+                }`}
+              >
+                <Flag className="w-3 h-3" />
+                认输
+              </button>
+            )}
           </div>
 
           {/* Visual Snooker Ball Rack */}
@@ -156,20 +191,39 @@ export const SnookerScoreboard: React.FC<SnookerScoreboardProps> = ({
               {SNOOKER_COLOR_ORDER.map((num) => {
                 const spot = SNOOKER_COLOR_SPOTS[num];
                 const pocketed = pocketedSnapshot.includes(num);
-                const isExactTarget = snookerHud.target === num;
-                const isAnyColorTarget = snookerHud.target === 'color' && !pocketed;
+                const isNominated = snookerHud.nominatedColor === num;
+                const isFreeSelected = snookerHud.freeBallNum === num;
+                const isExactTarget = snookerHud.target === num || isNominated || isFreeSelected;
+                const isSelectableNomination = canPlayerNominate && !pocketed;
+                const isSelectableFree =
+                  canPlayerPickFreeBall && !pocketed && !isLegalSnookerTarget(num, snookerHud.target);
+                const isInteractive = isSelectableNomination || isSelectableFree;
 
                 return (
-                  <span
+                  <button
                     key={num}
-                    title={`${spot.name} (${num}分)${pocketed ? ' · 已清袋' : ''}`}
+                    type="button"
+                    disabled={!isInteractive}
+                    onClick={() => {
+                      if (isSelectableNomination) onNominateColor?.(num);
+                      else if (isSelectableFree) onSelectFreeBall?.(num);
+                    }}
+                    title={`${spot.name} (${num}分)${
+                      pocketed
+                        ? ' · 已清袋'
+                        : isSelectableNomination
+                          ? ' · 点击指定为目标彩球'
+                          : isSelectableFree
+                            ? ' · 点击指定为自由球'
+                            : ''
+                    }`}
                     className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[10px] font-mono-num font-extrabold relative transition-all select-none ${
                       pocketed
                         ? 'opacity-20 border border-dashed border-slate-600 text-slate-500 bg-slate-900'
                         : isExactTarget
-                          ? 'scale-110 ring-2 ring-white shadow-[0_0_10px_rgba(255,255,255,0.45)] text-white'
-                          : isAnyColorTarget
-                            ? 'ring-1 ring-emerald-400/75 text-white shadow-[inset_-1px_-2px_3px_rgba(0,0,0,0.45)]'
+                          ? 'scale-110 ring-2 ring-white shadow-[0_0_10px_rgba(255,255,255,0.55)] text-white'
+                          : isInteractive
+                            ? 'ring-2 ring-emerald-400/85 hover:scale-110 cursor-pointer text-white shadow-[inset_-1px_-2px_3px_rgba(0,0,0,0.45)]'
                             : 'text-white/95 shadow-[inset_-1px_-2px_3px_rgba(0,0,0,0.5)]'
                     }`}
                     style={
@@ -183,13 +237,13 @@ export const SnookerScoreboard: React.FC<SnookerScoreboardProps> = ({
                     }
                   >
                     {num}
-                  </span>
+                  </button>
                 );
               })}
             </div>
 
             <span className="hidden sm:inline-block text-[11px] text-slate-300 font-medium pl-1 whitespace-nowrap">
-              目标: {getSnookerTargetLabel(snookerHud.target)}
+              目标: {getSnookerTargetLabel(snookerHud.target, snookerHud.nominatedColor, snookerHud.freeBallNum)}
             </span>
           </div>
         </div>

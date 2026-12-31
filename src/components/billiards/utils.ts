@@ -28,6 +28,7 @@ import {
   PoolStats,
   Quat,
   RayHit,
+  SnookerColorNum,
   SnookerTarget,
   TurnOwner,
 } from './types';
@@ -214,16 +215,105 @@ export function getSnookerBallName(num: number): string {
   return '白球';
 }
 
-export function getSnookerTargetLabel(target: SnookerTarget): string {
+export function getSnookerTargetLabel(
+  target: SnookerTarget,
+  nominatedColor?: SnookerColorNum | null,
+  freeBallNum?: number | null
+): string {
+  if (freeBallNum != null) {
+    const basePts = target === 'red' ? 1 : typeof target === 'number' ? target : 1;
+    return `自由球 ${getSnookerBallName(freeBallNum)} (${basePts}分)`;
+  }
   if (target === 'red') return '红球 (1分)';
-  if (target === 'color') return '任选彩球 (2–7分)';
+  if (target === 'color') {
+    if (nominatedColor) {
+      return `指定${SNOOKER_COLOR_SPOTS[nominatedColor].name} (${nominatedColor}分)`;
+    }
+    return '请先指定彩球 (2–7分)';
+  }
   return `${SNOOKER_COLOR_SPOTS[target].name} (${target}分)`;
 }
 
-export function isLegalSnookerTarget(num: number, target: SnookerTarget): boolean {
+export function isLegalSnookerTarget(
+  num: number,
+  target: SnookerTarget,
+  nominatedColor?: SnookerColorNum | null,
+  freeBallNum?: number | null
+): boolean {
+  if (freeBallNum != null && num === freeBallNum) return true;
   if (target === 'red') return isSnookerRed(num);
-  if (target === 'color') return isSnookerColor(num);
+  if (target === 'color') {
+    return nominatedColor ? num === nominatedColor : isSnookerColor(num);
+  }
   return num === target;
+}
+
+/**
+ * Returns all non-pocketed object balls currently touching the cue ball.
+ */
+export function getSnookerTouchingBalls(balls: Ball[], ballR = SNOOKER_BALL_R): Ball[] {
+  const cue = balls[0];
+  if (!cue || cue.pocketed) return [];
+  const touchDist = ballR * 2 + 0.85;
+  return balls.filter(
+    (b) => !b.pocketed && b.num !== 0 && Math.hypot(b.x - cue.x, b.y - cue.y) <= touchDist
+  );
+}
+
+/**
+ * WPBSA Snooker definition: a player is snookered when the cue ball cannot travel in a
+ * straight line to strike BOTH extreme edges (full-ball clearance on both sides) of ANY ball on.
+ */
+export function isSnookeredOnAllTargets(
+  balls: Ball[],
+  target: SnookerTarget,
+  ballR = SNOOKER_BALL_R
+): boolean {
+  const cue = balls[0];
+  if (!cue || cue.pocketed) return false;
+  const targets = balls.filter((b) => !b.pocketed && b.num !== 0 && isLegalSnookerTarget(b.num, target));
+  if (targets.length === 0) return false;
+
+  const minX = FELT_X + ballR;
+  const maxX = FELT_R - ballR;
+  const minY = FELT_Y + ballR;
+  const maxY = FELT_B - ballR;
+
+  for (const t of targets) {
+    const dx = t.x - cue.x;
+    const dy = t.y - cue.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= ballR * 2 + 0.85) {
+      // Touching a ball on is never snookered
+      return false;
+    }
+
+    const baseAng = Math.atan2(dy, dx);
+    // Extreme grazing contact requires cue ball center to reach offset ~1.90*R on both sides
+    const edgeOffset = Math.min(dist * 0.98, ballR * 1.9);
+    const halfSpread = Math.asin(edgeOffset / dist);
+    const reach = Math.sqrt(Math.max(1, dist * dist - edgeOffset * edgeOffset));
+    const ignore = new Set([0, t.num]);
+
+    let bothEdgesClear = true;
+    for (const sign of [-1, 1]) {
+      const ang = baseAng + sign * halfSpread;
+      const gx = cue.x + Math.cos(ang) * reach;
+      const gy = cue.y + Math.sin(ang) * reach;
+      if (gx < minX || gx > maxX || gy < minY || gy > maxY) {
+        bothEdgesClear = false;
+        break;
+      }
+      if (isSegmentBlocked(cue.x, cue.y, gx, gy, balls, ignore, ballR * 0.98)) {
+        bothEdgesClear = false;
+        break;
+      }
+    }
+
+    if (bothEdgesClear) return false;
+  }
+
+  return true;
 }
 
 export function getNextSnookerClearanceTarget(balls: Ball[]): 2 | 3 | 4 | 5 | 6 | 7 | null {
@@ -478,8 +568,20 @@ export function respotSnookerColor(ball: Ball, balls: Ball[]) {
   }
 
   if (!chosen) {
+    // Official WPBSA rule: straight line from own spot toward top cushion (+x) first
     const maxX = FELT_R - SNOOKER_BALL_R - 2;
-    for (let x = ownSpot.x + 2; x <= maxX; x += 2) {
+    for (let x = ownSpot.x + 1; x <= maxX; x += 1) {
+      if (isSpotClear(x, ownSpot.y)) {
+        chosen = { x, y: ownSpot.y };
+        break;
+      }
+    }
+  }
+
+  if (!chosen) {
+    // If no room toward top cushion, straight line from own spot toward baulk cushion (-x)
+    const minX = FELT_X + SNOOKER_BALL_R + 2;
+    for (let x = ownSpot.x - 1; x >= minX; x -= 1) {
       if (isSpotClear(x, ownSpot.y)) {
         chosen = { x, y: ownSpot.y };
         break;

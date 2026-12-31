@@ -44,7 +44,10 @@ import {
   PoolMode,
   PoolStats,
   Quat,
+  SnookerColorNum,
   SnookerHud,
+  SnookerPendingDecision,
+  SnookerPreShotSnapshot,
   SnookerTarget,
   SoloUndoSnapshot,
   TurnOwner,
@@ -62,11 +65,13 @@ import {
   getSnookerBallValue,
   getSnookerRemainingPoints,
   getSnookerTargetLabel,
+  getSnookerTouchingBalls,
   isLegalSnookerTarget,
   isPlayerOnEightNow,
   isSegmentBlocked,
   isSnookerColor,
   isSnookerRed,
+  isSnookeredOnAllTargets,
   loadPoolStats,
   quatToBasis,
   respotSnookerColor,
@@ -139,10 +144,15 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
     currentBreak: 0,
     breakBalls: [],
     target: 'red',
+    nominatedColor: null,
+    freeBall: false,
+    freeBallNum: null,
+    touchingBallNames: [],
     remainingReds: 15,
     remainingPoints: 147,
     respottedBlack: false,
   });
+  const [snookerDecision, setSnookerDecision] = useState<SnookerPendingDecision | null>(null);
   const [winner, setWinner] = useState<{
     title: string;
     detail: string;
@@ -196,13 +206,24 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
     firstHitBehindHeadstring: false,
     cushionHitAfterContact: false,
     firstHitNum: null as number | null,
+    firstHitStep: null as number | null,
+    firstHitBalls: [] as number[],
+    physicsFrameCounter: 0,
     pocketedThisTurn: [] as number[],
     snookerPlayerScore: 0,
     snookerAiScore: 0,
     snookerCurrentBreak: 0,
     snookerBreakBalls: [] as number[],
     snookerTarget: 'red' as SnookerTarget,
+    snookerNominatedColor: null as SnookerColorNum | null,
+    snookerFreeBall: false,
+    snookerFreeBallNum: null as number | null,
     snookerRespottedBlack: false,
+    snookerPreShotSnapshot: null as SnookerPreShotSnapshot | null,
+    snookerTouchingAtStart: [] as number[],
+    snookerTouchingLegalAtStart: [] as number[],
+    snookerTouchingPushFoulNum: null as number | null,
+    snookerConsecutiveMisses: 0,
     drillId: DRILL_SCENARIOS[0].id,
     simRevision: 0,
     needsRedraw: true,
@@ -235,12 +256,22 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
   const syncSnookerUI = useCallback(() => {
     const sim = simRef.current;
     const remainingReds = sim.balls.filter((b) => !b.pocketed && isSnookerRed(b.num)).length;
+    const touchingBallNames =
+      sim.mode === 'snooker'
+        ? getSnookerTouchingBalls(sim.balls, getBallR('snooker')).map((b) =>
+            getSnookerBallName(b.num)
+          )
+        : [];
     setSnookerHud({
       playerScore: sim.snookerPlayerScore,
       aiScore: sim.snookerAiScore,
       currentBreak: sim.snookerCurrentBreak,
       breakBalls: [...sim.snookerBreakBalls],
       target: sim.snookerTarget,
+      nominatedColor: sim.snookerNominatedColor,
+      freeBall: sim.snookerFreeBall,
+      freeBallNum: sim.snookerFreeBallNum,
+      touchingBallNames,
       remainingReds,
       remainingPoints: getSnookerRemainingPoints(sim.balls, sim.snookerTarget),
       respottedBlack: sim.snookerRespottedBlack,
@@ -286,13 +317,24 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         firstHitBehindHeadstring: false,
         cushionHitAfterContact: false,
         firstHitNum: null,
+        firstHitStep: null,
+        firstHitBalls: [],
+        physicsFrameCounter: 0,
         pocketedThisTurn: [],
         snookerPlayerScore: 0,
         snookerAiScore: 0,
         snookerCurrentBreak: 0,
         snookerBreakBalls: [],
         snookerTarget: 'red',
+        snookerNominatedColor: null,
+        snookerFreeBall: false,
+        snookerFreeBallNum: null,
         snookerRespottedBlack: false,
+        snookerPreShotSnapshot: null,
+        snookerTouchingAtStart: [],
+        snookerTouchingLegalAtStart: [],
+        snookerTouchingPushFoulNum: null,
+        snookerConsecutiveMisses: 0,
         drillId: drill.id,
         simRevision: nextRev,
         needsRedraw: true,
@@ -309,6 +351,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       setAimLocked(false);
       setCuePlaceBehindLine(false);
       setWinner(null);
+      setSnookerDecision(null);
       setPocketedSnapshot([]);
       soloHistoryRef.current = [];
       setSoloUndoCount(0);
@@ -331,24 +374,78 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
     [clearAiTimers, syncSnookerUI]
   );
 
+  const finishSnookerFrame = useCallback(
+    (reason: string, forcePlayerWin?: boolean) => {
+      clearAiTimers();
+      const sim = simRef.current;
+      const pScore = sim.snookerPlayerScore;
+      const aScore = sim.snookerAiScore;
+      const playerWins = forcePlayerWin !== undefined ? forcePlayerWin : pScore > aScore;
+
+      sim.phase = 'game-over';
+      sim.snookerNominatedColor = null;
+      sim.snookerFreeBall = false;
+      sim.snookerFreeBallNum = null;
+      sim.needsRedraw = true;
+      setPhase('game-over');
+      setSnookerDecision(null);
+      syncSnookerUI();
+
+      if (playerWins) {
+        soundFX.victory();
+        const currentStats = statsRef.current;
+        const nextStats: PoolStats = {
+          ...currentStats,
+          snookerWins: currentStats.snookerWins + 1,
+        };
+        setStats(nextStats);
+        savePoolStats(nextStats);
+        onStatsChange?.(nextStats);
+      } else {
+        soundFX.missThud();
+      }
+
+      setWinner({
+        title: playerWins ? '斯诺克单局获胜！' : '电脑赢得本局',
+        detail: `${reason} · 最终比分 你 ${pScore} : ${aScore} 电脑`,
+        isPlayerWin: playerWins,
+      });
+    },
+    [clearAiTimers, onStatsChange, syncSnookerUI]
+  );
+
   const strikeCueBall = useCallback(
     (angle: number, power01: number, overrideTip?: { x: number; y: number }) => {
       const sim = simRef.current;
       const cue = sim.balls[0];
       if (!cue || cue.pocketed) return;
 
+      if (sim.mode === 'snooker' && sim.turn === 'player') {
+        if (sim.snookerFreeBall && sim.snookerFreeBallNum === null) {
+          setStatusBanner('请先指定一颗自由球（点击台面非目标球或上方按钮）后再击球');
+          return;
+        }
+        if (!sim.snookerFreeBall && sim.snookerTarget === 'color' && sim.snookerNominatedColor === null) {
+          setStatusBanner('请先指定目标彩球（点击记分牌彩球或台面彩球）后再击球');
+          return;
+        }
+      }
+
+      const cloneBalls = (): Ball[] =>
+        sim.balls.map((b) => ({
+          ...b,
+          vx: 0,
+          vy: 0,
+          wx: 0,
+          wy: 0,
+          wz: 0,
+          dropAnim: 0,
+          q: [...b.q] as Quat,
+        }));
+
       if (sim.mode === 'solo' || sim.mode === 'drills') {
         soloHistoryRef.current.push({
-          balls: sim.balls.map((b) => ({
-            ...b,
-            vx: 0,
-            vy: 0,
-            wx: 0,
-            wy: 0,
-            wz: 0,
-            dropAnim: 0,
-            q: [...b.q] as Quat,
-          })),
+          balls: cloneBalls(),
           shotCount: sim.shotCount,
           isBreakShot: sim.isBreakShot,
           aimAngle: sim.aimAngle,
@@ -357,6 +454,57 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       }
 
       const ballR = getBallR(sim.mode);
+
+      if (sim.mode === 'snooker') {
+        sim.snookerPreShotSnapshot = {
+          balls: cloneBalls(),
+          target: sim.snookerTarget,
+          nominatedColor: sim.snookerNominatedColor,
+          freeBall: sim.snookerFreeBall,
+          freeBallNum: sim.snookerFreeBallNum,
+          shooter: sim.turn,
+          isBreakShot: sim.isBreakShot,
+          respottedBlack: sim.snookerRespottedBlack,
+        };
+
+        const touchingBalls = getSnookerTouchingBalls(sim.balls, ballR);
+        sim.snookerTouchingAtStart = touchingBalls.map((b) => b.num);
+        sim.snookerTouchingLegalAtStart = touchingBalls
+          .filter((b) =>
+            isLegalSnookerTarget(
+              b.num,
+              sim.snookerTarget,
+              sim.snookerNominatedColor,
+              sim.snookerFreeBallNum
+            )
+          )
+          .map((b) => b.num);
+        sim.snookerTouchingPushFoulNum = null;
+
+        const dirX = Math.cos(angle);
+        const dirY = Math.sin(angle);
+        for (const tb of touchingBalls) {
+          const dx = tb.x - cue.x;
+          const dy = tb.y - cue.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 1e-4) {
+            const dot = (dirX * dx + dirY * dy) / d;
+            if (dot > 0.08) {
+              if (
+                sim.snookerTouchingPushFoulNum === null ||
+                getSnookerBallValue(tb.num) > getSnookerBallValue(sim.snookerTouchingPushFoulNum)
+              ) {
+                sim.snookerTouchingPushFoulNum = tb.num;
+              }
+            }
+          }
+        }
+      } else {
+        sim.snookerTouchingAtStart = [];
+        sim.snookerTouchingLegalAtStart = [];
+        sim.snookerTouchingPushFoulNum = null;
+      }
+
       const tip = overrideTip ?? tipOffsetRef.current;
       const clampedPower = applyCueStrikeImpulse(cue, angle, power01, tip, ballR);
 
@@ -372,6 +520,8 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       });
 
       sim.firstHitNum = null;
+      sim.firstHitStep = null;
+      sim.firstHitBalls = [];
       sim.firstHitBehindHeadstring = false;
       sim.breakCushionBalls.clear();
       sim.cushionHitAfterContact = false;
@@ -408,7 +558,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           (sim.mode === 'snooker'
             ? ballInHand
               ? '电脑正在 D 区放置白球...'
-              : `电脑正在观察台面，目标：${getSnookerTargetLabel(sim.snookerTarget)}...`
+              : `电脑正在观察台面，目标：${getSnookerTargetLabel(sim.snookerTarget, sim.snookerNominatedColor, sim.snookerFreeBallNum)}...`
             : behindLine
               ? '电脑正在放置开球线后自由球...'
               : '电脑正在观察台面球型与袋角线路...')
@@ -420,6 +570,18 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
 
       const ballR = getBallR(s.mode);
       const isSnooker = s.mode === 'snooker';
+
+      // AI concede check when hopelessly behind in Snooker
+      if (isSnooker && !s.snookerRespottedBlack) {
+        const remPts = getSnookerRemainingPoints(s.balls, s.snookerTarget);
+        const deficit = s.snookerPlayerScore - s.snookerAiScore;
+        const remReds = s.balls.filter((b) => !b.pocketed && isSnookerRed(b.num)).length;
+        if (deficit > remPts + 15 || (remReds === 0 && remPts <= 27 && deficit > remPts + 7)) {
+          finishSnookerFrame('电脑落后过多且已无翻盘希望，主动认输', true);
+          return;
+        }
+      }
+
       const aiSuit: BallSuit | null =
         s.playerSuit === 'solid' ? 'stripe' : s.playerSuit === 'stripe' ? 'solid' : null;
       const aiRemainingSuitBalls = s.balls.filter(
@@ -427,7 +589,17 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       );
       const aiOnEight = !isSnooker && aiRemainingSuitBalls.length === 0;
       const targets = isSnooker
-        ? s.balls.filter((b) => !b.pocketed && isLegalSnookerTarget(b.num, s.snookerTarget))
+        ? s.balls.filter(
+            (b) =>
+              !b.pocketed &&
+              b.num !== 0 &&
+              isLegalSnookerTarget(
+                b.num,
+                s.snookerTarget,
+                s.snookerNominatedColor,
+                s.snookerFreeBallNum
+              )
+          )
         : !aiOnEight
           ? aiRemainingSuitBalls
           : s.balls.filter((b) => !b.pocketed && b.num === 8);
@@ -654,12 +826,38 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         bestPower = isSnooker ? 0.42 : 0.56;
       }
 
-      if (isSnooker && chosenTargetNum !== null) {
-        const label =
-          s.snookerTarget === 'color'
-            ? `${getSnookerBallName(chosenTargetNum)}(${getSnookerBallValue(chosenTargetNum)}分)`
-            : getSnookerTargetLabel(s.snookerTarget);
-        setStatusBanner(`电脑正在瞄准${label}...`);
+      if (isSnooker) {
+        // Handle touching legal ball: shoot cleanly away instead of pushing into it
+        const touchingBalls = getSnookerTouchingBalls(s.balls, ballR);
+        const touchingLegal = touchingBalls.find((b) =>
+          isLegalSnookerTarget(b.num, s.snookerTarget, s.snookerNominatedColor, s.snookerFreeBallNum)
+        );
+        if (touchingLegal) {
+          const awayAngle = Math.atan2(cue.y - touchingLegal.y, cue.x - touchingLegal.x);
+          const dirX = Math.cos(bestAngle);
+          const dirY = Math.sin(bestAngle);
+          const toTouchX = touchingLegal.x - cue.x;
+          const toTouchY = touchingLegal.y - cue.y;
+          const td = Math.hypot(toTouchX, toTouchY) || 1;
+          if ((dirX * toTouchX + dirY * toTouchY) / td > 0.05) {
+            bestAngle = awayAngle;
+            bestPower = 0.35;
+          }
+        }
+
+        if (chosenTargetNum !== null) {
+          if (s.snookerTarget === 'color' && isSnookerColor(chosenTargetNum)) {
+            s.snookerNominatedColor = chosenTargetNum;
+            syncSnookerUI();
+          }
+          const label =
+            s.snookerFreeBallNum !== null
+              ? `自由球 ${getSnookerBallName(s.snookerFreeBallNum)}`
+              : s.snookerTarget === 'color'
+                ? `指定${getSnookerBallName(chosenTargetNum)}(${getSnookerBallValue(chosenTargetNum)}分)`
+                : getSnookerTargetLabel(s.snookerTarget, s.snookerNominatedColor, s.snookerFreeBallNum);
+          setStatusBanner(`电脑正在瞄准${label}...`);
+        }
       } else if (aiOnEight) {
         setStatusBanner('电脑正在瞄准黑8...');
       }
@@ -677,7 +875,167 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         strikeCueBall(finalAngle, bestPower, { x: 0, y: aiTipY });
       }, 420);
     }, 850);
-  }, [clearAiTimers, strikeCueBall]);
+  }, [clearAiTimers, finishSnookerFrame, strikeCueBall, syncSnookerUI]);
+
+  const handleNominateColor = useCallback(
+    (colorNum: SnookerColorNum) => {
+      const sim = simRef.current;
+      if (
+        sim.mode !== 'snooker' ||
+        sim.phase !== 'aiming' ||
+        sim.turn !== 'player' ||
+        sim.snookerTarget !== 'color' ||
+        sim.snookerFreeBall
+      ) {
+        return;
+      }
+      const ball = sim.balls.find((b) => b.num === colorNum && !b.pocketed);
+      if (!ball) return;
+      sim.snookerNominatedColor = colorNum;
+      sim.needsRedraw = true;
+      syncSnookerUI();
+      setStatusBanner(
+        `已指定目标彩球：${getSnookerBallName(colorNum)} (${colorNum}分)，请瞄准击球`
+      );
+    },
+    [syncSnookerUI]
+  );
+
+  const handleSelectFreeBall = useCallback(
+    (ballNum: number) => {
+      const sim = simRef.current;
+      if (
+        sim.mode !== 'snooker' ||
+        sim.phase !== 'aiming' ||
+        sim.turn !== 'player' ||
+        !sim.snookerFreeBall
+      ) {
+        return;
+      }
+      const ball = sim.balls.find((b) => b.num === ballNum && !b.pocketed && b.num !== 0);
+      if (!ball || isLegalSnookerTarget(ball.num, sim.snookerTarget)) return;
+      sim.snookerFreeBallNum = ballNum;
+      sim.needsRedraw = true;
+      syncSnookerUI();
+      setStatusBanner(
+        `已指定自由球：${getSnookerBallName(ballNum)}，打进按${sim.snookerTarget === 'red' ? 1 : typeof sim.snookerTarget === 'number' ? sim.snookerTarget : 1}分计分并复位`
+      );
+    },
+    [syncSnookerUI]
+  );
+
+  const handleSnookerConcede = useCallback(() => {
+    const sim = simRef.current;
+    if (sim.mode !== 'snooker' || sim.phase === 'game-over') return;
+    finishSnookerFrame('你选择认输本局', false);
+  }, [finishSnookerFrame]);
+
+  const handleSnookerDecision = useCallback(
+    (choice: 'play-self' | 'free-ball' | 'force-opponent' | 'reset-miss' | 'toss-self' | 'toss-ai') => {
+      const sim = simRef.current;
+      const pending = snookerDecision;
+      if (sim.mode !== 'snooker' || !pending) return;
+
+      setSnookerDecision(null);
+
+      if (pending.kind === 'respotted-black-toss') {
+        if (choice === 'toss-self') {
+          sim.turn = 'player';
+          sim.phase = 'placing-cue';
+          sim.needsRedraw = true;
+          setTurn('player');
+          setPhase('placing-cue');
+          setStatusBanner('争黑阶段：你选择先手，请在 D 区放置白球');
+        } else {
+          scheduleAiTurn(true, false, '争黑阶段：你选择让电脑先打，电脑正在 D 区放置白球...');
+        }
+        return;
+      }
+
+      const nextTarget = pending.nextTarget ?? sim.snookerTarget;
+      const scratched = Boolean(pending.scratched);
+
+      if (choice === 'play-self') {
+        sim.snookerConsecutiveMisses = 0;
+        sim.snookerTarget = nextTarget;
+        sim.snookerNominatedColor = null;
+        sim.snookerFreeBall = false;
+        sim.snookerFreeBallNum = null;
+        sim.turn = 'player';
+        setTurn('player');
+        syncSnookerUI();
+        if (scratched) {
+          sim.phase = 'placing-cue';
+          setPhase('placing-cue');
+          setStatusBanner(
+            `你选择自己击球：请在 D 区放置白球（当前目标：${getSnookerTargetLabel(sim.snookerTarget)}）`
+          );
+        } else {
+          sim.phase = 'aiming';
+          setPhase('aiming');
+          const touching = getSnookerTouchingBalls(sim.balls, getBallR('snooker')).filter((b) =>
+            isLegalSnookerTarget(b.num, sim.snookerTarget)
+          );
+          setStatusBanner(
+            touching.length > 0
+              ? `贴球提示：白球与${getSnookerBallName(touching[0].num)}相贴，请向远离方向击球`
+              : `轮到你击打${getSnookerTargetLabel(sim.snookerTarget)}`
+          );
+        }
+        return;
+      }
+
+      if (choice === 'free-ball') {
+        sim.snookerConsecutiveMisses = 0;
+        sim.snookerTarget = nextTarget;
+        sim.snookerNominatedColor = null;
+        sim.snookerFreeBall = true;
+        sim.snookerFreeBallNum = null;
+        sim.turn = 'player';
+        sim.phase = 'aiming';
+        sim.needsRedraw = true;
+        setTurn('player');
+        setPhase('aiming');
+        syncSnookerUI();
+        setStatusBanner('自由球！请点击台面任意非目标球或上方按钮指定一颗自由球');
+        return;
+      }
+
+      if (choice === 'force-opponent') {
+        sim.snookerConsecutiveMisses = 0;
+        sim.snookerTarget = nextTarget;
+        sim.snookerNominatedColor = null;
+        sim.snookerFreeBall = false;
+        sim.snookerFreeBallNum = null;
+        syncSnookerUI();
+        scheduleAiTurn(
+          scratched,
+          false,
+          `你要求电脑继续击球${scratched ? '（D 区放球）' : ''}，目标：${getSnookerTargetLabel(sim.snookerTarget)}...`
+        );
+        return;
+      }
+
+      if (choice === 'reset-miss' && sim.snookerPreShotSnapshot) {
+        const snap = sim.snookerPreShotSnapshot;
+        sim.balls = snap.balls.map((b) => ({ ...b, q: [...b.q] as Quat }));
+        sim.snookerTarget = snap.target;
+        sim.snookerNominatedColor = snap.nominatedColor;
+        sim.snookerFreeBall = snap.freeBall;
+        sim.snookerFreeBallNum = snap.freeBallNum;
+        sim.isBreakShot = snap.isBreakShot;
+        sim.snookerRespottedBlack = snap.respottedBlack;
+        sim.snookerConsecutiveMisses += 1;
+        sim.simRevision += 1;
+        cuePredCacheRef.current = null;
+        sim.needsRedraw = true;
+        syncSnookerUI();
+        syncPocketedUI();
+        scheduleAiTurn(false, false, '判空杆（Foul & Miss）！已复位至原球位，电脑重新击球...');
+      }
+    },
+    [scheduleAiTurn, snookerDecision, syncPocketedUI, syncSnookerUI]
+  );
 
   const resolveTurn = useCallback(() => {
     const sim = simRef.current;
@@ -699,20 +1057,64 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
 
     if (sim.mode === 'snooker') {
       const target = sim.snookerTarget;
-      const firstHit = sim.firstHitNum;
-      let foulReason = '';
+      const nominatedColor = sim.snookerNominatedColor;
+      const freeBallNum = sim.snookerFreeBallNum;
+      const touchingLegal = sim.snookerTouchingLegalAtStart;
+      const touchingPushFoul = sim.snookerTouchingPushFoulNum;
 
-      if (scratched) {
+      // Effective first hit: if touching a legal ball and shot away without hitting anything else,
+      // WPBSA touching-ball rule treats it as legally hitting that ball on.
+      const rawFirstHit = sim.firstHitNum;
+      const firstHitBalls = sim.firstHitBalls;
+      const firstHit =
+        rawFirstHit !== null ? rawFirstHit : touchingLegal.length > 0 ? touchingLegal[0] : null;
+      const effectiveTarget: SnookerTarget =
+        target === 'color' && nominatedColor !== null ? nominatedColor : target;
+
+      let foulReason = '';
+      let missedBallOn = false;
+
+      if (touchingPushFoul !== null) {
+        foulReason = `贴球犯规：向贴球（${getSnookerBallName(touchingPushFoul)}）方向推动`;
+      } else if (scratched) {
         foulReason = '白球落袋犯规';
+        if (firstHit === null || !isLegalSnookerTarget(firstHit, target, nominatedColor, freeBallNum)) {
+          missedBallOn = true;
+        }
       } else if (firstHit === null) {
         foulReason = '未击中任何目标球';
-      } else if (!isLegalSnookerTarget(firstHit, target)) {
-        if (target === 'red') {
+        missedBallOn = true;
+      } else if (
+        firstHitBalls.length > 1 &&
+        firstHitBalls.some((n) => !isLegalSnookerTarget(n, target, nominatedColor, freeBallNum))
+      ) {
+        const illegalHits = firstHitBalls.filter(
+          (n) => !isLegalSnookerTarget(n, target, nominatedColor, freeBallNum)
+        );
+        foulReason = `同时击中非目标球（${illegalHits.map(getSnookerBallName).join('、')}）`;
+        missedBallOn = true;
+      } else if (!isLegalSnookerTarget(firstHit, target, nominatedColor, freeBallNum)) {
+        missedBallOn = true;
+        if (freeBallNum !== null) {
+          foulReason = `自由球阶段需击打${getSnookerBallName(freeBallNum)}或目标球，误先击中${getSnookerBallName(firstHit)}`;
+        } else if (target === 'red') {
           foulReason = `目标为红球，误先击中${getSnookerBallName(firstHit)}`;
         } else if (target === 'color') {
-          foulReason = '目标为彩球，误先击中红球';
+          foulReason = nominatedColor
+            ? `指定${getSnookerBallName(nominatedColor)}，误先击中${getSnookerBallName(firstHit)}`
+            : '目标为彩球，误先击中红球';
         } else {
           foulReason = `清彩阶段需先击打${getSnookerBallName(target)}`;
+        }
+      } else if (freeBallNum !== null) {
+        if (target === 'red') {
+          if (potted.some((n) => !isSnookerRed(n) && n !== freeBallNum)) {
+            foulReason = '自由球阶段误进其他彩球';
+          }
+        } else if (typeof target === 'number') {
+          if (potted.some((n) => n !== target && n !== freeBallNum)) {
+            foulReason = '清彩自由球阶段误进其他球';
+          }
         }
       } else if (target === 'red' && potted.some(isSnookerColor)) {
         foulReason = '击打红球时误进彩球';
@@ -721,6 +1123,8 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           foulReason = '击打彩球时误进红球';
         } else if (potted.length > 1) {
           foulReason = '同时打进多颗彩球';
+        } else if (nominatedColor !== null && potted.some((n) => n !== nominatedColor)) {
+          foulReason = `打进非指定彩球（已指定${getSnookerBallName(nominatedColor)}）`;
         } else if (potted.some((n) => n !== firstHit)) {
           foulReason = '打进非指定彩球';
         }
@@ -728,37 +1132,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         foulReason = '清彩阶段误进其他球';
       }
 
-      const finishSnookerFrame = (reason: string) => {
-        const pScore = sim.snookerPlayerScore;
-        const aScore = sim.snookerAiScore;
-        const playerWins = pScore > aScore;
-
-        sim.phase = 'game-over';
-        setPhase('game-over');
-        syncSnookerUI();
-
-        if (playerWins) {
-          soundFX.victory();
-          const currentStats = statsRef.current;
-          const nextStats: PoolStats = {
-            ...currentStats,
-            snookerWins: currentStats.snookerWins + 1,
-          };
-          setStats(nextStats);
-          savePoolStats(nextStats);
-          onStatsChange?.(nextStats);
-        } else {
-          soundFX.missThud();
-        }
-
-        setWinner({
-          title: playerWins ? '斯诺克单局获胜！' : '电脑赢得本局',
-          detail: `${reason} · 最终比分 你 ${pScore} : ${aScore} 电脑`,
-          isPlayerWin: playerWins,
-        });
-      };
-
-      const startRespottedBlack = (nextTurn: TurnOwner) => {
+      const startRespottedBlack = () => {
         const blackBall = sim.balls.find((b) => b.num === 7);
         if (blackBall) {
           respotSnookerColor(blackBall, sim.balls);
@@ -770,27 +1144,52 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         cue.wy = 0;
         cue.wz = 0;
         sim.snookerTarget = 7;
+        sim.snookerNominatedColor = null;
+        sim.snookerFreeBall = false;
+        sim.snookerFreeBallNum = null;
         sim.snookerRespottedBlack = true;
         sim.snookerCurrentBreak = 0;
         sim.snookerBreakBalls = [];
         syncSnookerUI();
         syncPocketedUI();
 
-        if (nextTurn === 'player') {
+        // Official WPBSA rule: draw lots / coin toss for choice of playing first on respotted black
+        const playerWonToss = Math.random() < 0.5;
+        if (playerWonToss) {
           sim.turn = 'player';
-          sim.phase = 'placing-cue';
+          sim.phase = 'snooker-decision';
           setTurn('player');
-          setPhase('placing-cue');
-          setStatusBanner('双方战平！进入争黑阶段，请你在 D 区放置白球');
+          setPhase('snooker-decision');
+          setSnookerDecision({ kind: 'respotted-black-toss' });
+          setStatusBanner('双方战平进入争黑！抽签结果：你赢得选先手权');
         } else {
-          scheduleAiTurn(true, false, '双方战平！进入争黑阶段，电脑正在 D 区放置白球...');
+          const aiChoosesFirst = Math.random() < 0.35;
+          if (aiChoosesFirst) {
+            scheduleAiTurn(true, false, '双方战平进入争黑！电脑赢得抽签并选择先打，正在 D 区放球...');
+          } else {
+            sim.turn = 'player';
+            sim.phase = 'placing-cue';
+            setTurn('player');
+            setPhase('placing-cue');
+            setStatusBanner('双方战平进入争黑！电脑赢得抽签并选择让你先打，请在 D 区放球');
+          }
         }
       };
 
+      // Clear per-shot nomination / free ball / touching state
+      sim.snookerNominatedColor = null;
+      sim.snookerFreeBall = false;
+      sim.snookerFreeBallNum = null;
+      sim.snookerTouchingAtStart = [];
+      sim.snookerTouchingLegalAtStart = [];
+      sim.snookerTouchingPushFoulNum = null;
+
       if (foulReason) {
         const involved: number[] = [4];
-        if (typeof target === 'number') involved.push(target);
-        if (firstHit !== null) involved.push(getSnookerBallValue(firstHit));
+        if (typeof effectiveTarget === 'number') involved.push(effectiveTarget);
+        if (touchingPushFoul !== null) involved.push(getSnookerBallValue(touchingPushFoul));
+        if (rawFirstHit !== null) involved.push(getSnookerBallValue(rawFirstHit));
+        for (const n of firstHitBalls) involved.push(getSnookerBallValue(n));
         for (const n of potted) involved.push(getSnookerBallValue(n));
         const penalty = Math.max(...involved);
 
@@ -802,22 +1201,21 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         sim.snookerCurrentBreak = 0;
         sim.snookerBreakBalls = [];
 
-        for (const n of potted) {
-          if (isSnookerColor(n)) {
-            const colorBall = sim.balls.find((b) => b.num === n);
-            if (colorBall) respotSnookerColor(colorBall, sim.balls);
-          }
+        // Official WPBSA rule: respot multiple potted colors in descending value order (7 -> 2)
+        const pottedColorsDesc = potted.filter(isSnookerColor).sort((a, b) => b - a);
+        for (const n of pottedColorsDesc) {
+          const colorBall = sim.balls.find((b) => b.num === n);
+          if (colorBall) respotSnookerColor(colorBall, sim.balls);
         }
 
         const remainingReds = sim.balls.filter((b) => !b.pocketed && isSnookerRed(b.num)).length;
         const onlyBlackLeft =
           remainingReds === 0 &&
           sim.balls.every((b) => b.pocketed || b.num === 0 || b.num === 7);
-        const nextTurn: TurnOwner = shooter === 'player' ? 'ai' : 'player';
 
         if (target === 7 && onlyBlackLeft) {
           if (sim.snookerPlayerScore === sim.snookerAiScore) {
-            startRespottedBlack(nextTurn);
+            startRespottedBlack();
           } else {
             finishSnookerFrame(
               `${shooter === 'player' ? '你' : '电脑'}在黑球阶段${foulReason}（罚 ${penalty} 分）`
@@ -826,29 +1224,139 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           return;
         }
 
-        sim.snookerTarget =
+        const nextTarget: SnookerTarget =
           remainingReds > 0 ? 'red' : (getNextSnookerClearanceTarget(sim.balls) ?? 7);
+        sim.snookerTarget = nextTarget;
         syncSnookerUI();
         syncPocketedUI();
 
+        const remPointsAfter = getSnookerRemainingPoints(sim.balls, nextTarget);
+        const alreadySnookeredScore =
+          Math.abs(sim.snookerPlayerScore - sim.snookerAiScore) > remPointsAfter;
+        const canCallMiss =
+          missedBallOn && !alreadySnookeredScore && sim.snookerPreShotSnapshot !== null;
+        const canFreeBall =
+          !scratched &&
+          isSnookeredOnAllTargets(sim.balls, nextTarget, getBallR('snooker')) &&
+          sim.balls.some(
+            (b) => !b.pocketed && b.num !== 0 && !isLegalSnookerTarget(b.num, nextTarget)
+          );
+
+        const nextTurn: TurnOwner = shooter === 'player' ? 'ai' : 'player';
         const actor = shooter === 'player' ? '你' : '电脑';
+
         if (nextTurn === 'player') {
+          // Player is the non-offending party -> offer WPBSA foul choices!
           sim.turn = 'player';
+          sim.phase = 'snooker-decision';
           setTurn('player');
-          if (scratched) {
-            sim.phase = 'placing-cue';
-            setPhase('placing-cue');
-            setStatusBanner(
-              `${actor}${foulReason}，罚 ${penalty} 分！请在 D 区放置白球（当前目标：${getSnookerTargetLabel(sim.snookerTarget)}）`
+          setPhase('snooker-decision');
+          setSnookerDecision({
+            kind: 'foul-choice',
+            foulReason,
+            penalty,
+            scratched,
+            canCallMiss,
+            canFreeBall,
+            nextTarget,
+          });
+          setStatusBanner(
+            `${actor}${foulReason}（你加 ${penalty} 分）！请选择处理方式${canFreeBall ? ' · 已触发自由球' : ''}`
+          );
+        } else {
+          // AI is the non-offending party -> AI decides between Miss, Free Ball, Play Again, or Play Self
+          const ballR = getBallR('snooker');
+          const aiHasClearPot = (candBalls: Ball[]): boolean => {
+            if (scratched) return true;
+            for (const t of candBalls) {
+              for (const p of POCKETS) {
+                const dx = p.aimX - t.x;
+                const dy = p.aimY - t.y;
+                const d = Math.hypot(dx, dy);
+                if (d < 1) continue;
+                const nx = dx / d;
+                const ny = dy / d;
+                const gx = t.x - nx * ballR * 2;
+                const gy = t.y - ny * ballR * 2;
+                const toGx = gx - cue.x;
+                const toGy = gy - cue.y;
+                const dCue = Math.hypot(toGx, toGy);
+                if (dCue < 1) continue;
+                const align = (toGx / dCue) * nx + (toGy / dCue) * ny;
+                if (align < 0.35) continue;
+                const ign = new Set([0, t.num]);
+                if (
+                  !isSegmentBlocked(cue.x, cue.y, gx, gy, sim.balls, ign, ballR) &&
+                  !isSegmentBlocked(t.x, t.y, p.aimX, p.aimY, sim.balls, ign, ballR)
+                ) {
+                  return true;
+                }
+              }
+            }
+            return false;
+          };
+
+          const legalTargets = sim.balls.filter(
+            (b) => !b.pocketed && b.num !== 0 && isLegalSnookerTarget(b.num, nextTarget)
+          );
+          const aiCanPotNormal = aiHasClearPot(legalTargets);
+
+          if (canFreeBall) {
+            const freeCandidates = sim.balls.filter(
+              (b) => !b.pocketed && b.num !== 0 && !isLegalSnookerTarget(b.num, nextTarget)
             );
-          } else {
+            const pottableFree = freeCandidates.find((fb) => aiHasClearPot([fb]));
+            if (pottableFree) {
+              sim.snookerConsecutiveMisses = 0;
+              sim.snookerFreeBall = true;
+              sim.snookerFreeBallNum = pottableFree.num;
+              syncSnookerUI();
+              scheduleAiTurn(
+                false,
+                false,
+                `${actor}${foulReason}（电脑 +${penalty} 分），电脑选择自由球：${getSnookerBallName(pottableFree.num)}...`
+              );
+              return;
+            }
+          }
+
+          if (canCallMiss && !aiCanPotNormal && sim.snookerConsecutiveMisses < 2 && sim.snookerPreShotSnapshot) {
+            const snap = sim.snookerPreShotSnapshot;
+            sim.balls = snap.balls.map((b) => ({ ...b, q: [...b.q] as Quat }));
+            sim.snookerTarget = snap.target;
+            sim.snookerNominatedColor = snap.nominatedColor;
+            sim.snookerFreeBall = snap.freeBall;
+            sim.snookerFreeBallNum = snap.freeBallNum;
+            sim.isBreakShot = snap.isBreakShot;
+            sim.snookerRespottedBlack = snap.respottedBlack;
+            sim.snookerConsecutiveMisses += 1;
+            sim.simRevision += 1;
+            cuePredCacheRef.current = null;
+            sim.turn = 'player';
             sim.phase = 'aiming';
+            setTurn('player');
+            setPhase('aiming');
+            syncSnookerUI();
+            syncPocketedUI();
+            setStatusBanner(
+              `${actor}${foulReason}（电脑 +${penalty} 分），电脑判空杆（Miss）并要求你复位重打！`
+            );
+            return;
+          }
+
+          if (!scratched && !aiCanPotNormal && isSnookeredOnAllTargets(sim.balls, nextTarget, ballR)) {
+            sim.snookerConsecutiveMisses = 0;
+            sim.turn = 'player';
+            sim.phase = 'aiming';
+            setTurn('player');
             setPhase('aiming');
             setStatusBanner(
-              `${actor}${foulReason}，罚 ${penalty} 分！轮到你击打${getSnookerTargetLabel(sim.snookerTarget)}`
+              `${actor}${foulReason}（电脑 +${penalty} 分），电脑选择让你继续击球（目标：${getSnookerTargetLabel(sim.snookerTarget)}）`
             );
+            return;
           }
-        } else {
+
+          sim.snookerConsecutiveMisses = 0;
           scheduleAiTurn(
             scratched,
             false,
@@ -858,9 +1366,41 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         return;
       }
 
+      // Legal shot (no foul) -> reset consecutive misses counter
+      sim.snookerConsecutiveMisses = 0;
+
       if (potted.length > 0) {
-        const points =
-          target === 'red' ? potted.length : getSnookerBallValue(potted[0]);
+        let points = 0;
+        let potName = '';
+
+        if (freeBallNum !== null) {
+          if (target === 'red') {
+            // Free ball counts as 1 red; if both free ball and red(s) potted, each counts 1
+            points = potted.length;
+            if (potted.includes(freeBallNum) && isSnookerColor(freeBallNum)) {
+              const fb = sim.balls.find((b) => b.num === freeBallNum);
+              if (fb) respotSnookerColor(fb, sim.balls);
+            }
+            potName = `自由球${getSnookerBallName(freeBallNum)}`;
+          } else if (typeof target === 'number') {
+            // In clearance phase, potting free ball (even with ball on) scores target's value; free ball respots
+            points = target;
+            if (potted.includes(freeBallNum) && isSnookerColor(freeBallNum)) {
+              const fb = sim.balls.find((b) => b.num === freeBallNum);
+              if (fb) respotSnookerColor(fb, sim.balls);
+            }
+            potName = `自由球${getSnookerBallName(freeBallNum)}`;
+          }
+        } else {
+          points = target === 'red' ? potted.length : getSnookerBallValue(potted[0]);
+          potName =
+            target === 'red'
+              ? potted.length > 1
+                ? `${potted.length} 颗红球`
+                : '红球'
+              : getSnookerBallName(potted[0]);
+        }
+
         if (shooter === 'player') {
           sim.snookerPlayerScore += points;
         } else {
@@ -892,9 +1432,9 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           sim.snookerTarget =
             remainingReds > 0 ? 'red' : (getNextSnookerClearanceTarget(sim.balls) ?? 7);
         } else {
-          if (target === 7) {
+          if (target === 7 && (freeBallNum === null || potted.includes(7))) {
             if (sim.snookerPlayerScore === sim.snookerAiScore) {
-              startRespottedBlack(shooter === 'player' ? 'ai' : 'player');
+              startRespottedBlack();
             } else {
               finishSnookerFrame(
                 `${shooter === 'player' ? '你' : '电脑'}清台打进黑球`
@@ -907,18 +1447,14 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
 
         syncSnookerUI();
         syncPocketedUI();
-        const potName =
-          target === 'red'
-            ? potted.length > 1
-              ? `${potted.length} 颗红球`
-              : '红球'
-            : getSnookerBallName(potted[0]);
 
         if (shooter === 'player') {
           sim.phase = 'aiming';
           setPhase('aiming');
           setStatusBanner(
-            `漂亮！打进${potName}（+${points}分，单杆 ${sim.snookerCurrentBreak} 分），请继续击打${getSnookerTargetLabel(sim.snookerTarget)}`
+            sim.snookerTarget === 'color'
+              ? `漂亮！打进${potName}（+${points}分，单杆 ${sim.snookerCurrentBreak} 分），请先指定目标彩球`
+              : `漂亮！打进${potName}（+${points}分，单杆 ${sim.snookerCurrentBreak} 分），请继续击打${getSnookerTargetLabel(sim.snookerTarget)}`
           );
         } else {
           scheduleAiTurn(
@@ -949,7 +1485,14 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         sim.phase = 'aiming';
         setTurn('player');
         setPhase('aiming');
-        setStatusBanner(`电脑未进袋，轮到你击打${getSnookerTargetLabel(sim.snookerTarget)}`);
+        const touching = getSnookerTouchingBalls(sim.balls, getBallR('snooker')).filter((b) =>
+          isLegalSnookerTarget(b.num, sim.snookerTarget)
+        );
+        setStatusBanner(
+          touching.length > 0
+            ? `贴球提示：白球与${getSnookerBallName(touching[0].num)}相贴，请向远离方向击球`
+            : `电脑未进袋，轮到你击打${getSnookerTargetLabel(sim.snookerTarget)}`
+        );
       }
       return;
     }
@@ -1379,7 +1922,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
         );
       }
     }
-  }, [onStatsChange, scheduleAiTurn, syncPocketedUI, syncSnookerUI]);
+  }, [finishSnookerFrame, onStatsChange, scheduleAiTurn, syncPocketedUI, syncSnookerUI]);
 
   const resolveTurnRef = useRef(resolveTurn);
   resolveTurnRef.current = resolveTurn;
@@ -1850,15 +2393,30 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       sim.needsRedraw = true;
 
       const ballR = getBallR(sim.mode);
+      sim.physicsFrameCounter += 1;
+      const frameCounter = sim.physicsFrameCounter;
       stepBilliardsPhysics(sim.balls, dt, ballR, physicsScratch, {
-        onBallContact: (a, b, pairKey, vn, clackIndex) => {
-          if (sim.firstHitNum === null) {
-            if (a.num === 0) {
-              sim.firstHitNum = b.num;
-              sim.firstHitBehindHeadstring = b.x < HEADSTRING_X;
-            } else if (b.num === 0) {
-              sim.firstHitNum = a.num;
-              sim.firstHitBehindHeadstring = a.x < HEADSTRING_X;
+        onBallContact: (a, b, pairKey, vn, clackIndex, substepIndex) => {
+          if (a.num === 0 || b.num === 0) {
+            const otherBall = a.num === 0 ? b : a;
+            const isTouchingSeparating =
+              sim.mode === 'snooker' &&
+              sim.snookerTouchingAtStart.includes(otherBall.num) &&
+              vn >= -2;
+
+            if (!isTouchingSeparating) {
+              const globalSubstep = frameCounter * 1000 + substepIndex;
+              if (sim.firstHitNum === null) {
+                sim.firstHitNum = otherBall.num;
+                sim.firstHitStep = globalSubstep;
+                sim.firstHitBalls = [otherBall.num];
+                sim.firstHitBehindHeadstring = otherBall.x < HEADSTRING_X;
+              } else if (
+                sim.firstHitStep === globalSubstep &&
+                !sim.firstHitBalls.includes(otherBall.num)
+              ) {
+                sim.firstHitBalls.push(otherBall.num);
+              }
             }
           }
 
@@ -2255,7 +2813,15 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           return ball.num !== 8;
         }
         if (sim.mode === 'snooker') {
-          return !isLegalSnookerTarget(ball.num, sim.snookerTarget);
+          if (sim.snookerFreeBall && sim.snookerFreeBallNum === null) {
+            return isLegalSnookerTarget(ball.num, sim.snookerTarget);
+          }
+          return !isLegalSnookerTarget(
+            ball.num,
+            sim.snookerTarget,
+            sim.snookerNominatedColor,
+            sim.snookerFreeBallNum
+          );
         }
         if (sim.mode === 'drills' && currentDrill) {
           if (currentDrill.blockerNums.includes(ball.num)) return true;
@@ -2668,7 +3234,13 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           if (kickHit.hitBall) {
             const kickTarget = kickHit.hitBall;
             const kickIllegal =
-              isSnooker && !isLegalSnookerTarget(kickTarget.num, sim.snookerTarget);
+              isSnooker &&
+              !isLegalSnookerTarget(
+                kickTarget.num,
+                sim.snookerTarget,
+                sim.snookerNominatedColor,
+                sim.snookerFreeBallNum
+              );
             const kickColor = kickIllegal ? '#FB7185' : '#FACC15';
 
             ctx.strokeStyle = kickIllegal
@@ -3173,6 +3745,40 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
     if (sim.phase === 'aiming' && sim.turn === 'player') {
       const cue = sim.balls[0];
       const ballR = getBallR(sim.mode);
+
+      // In Snooker, allow clicking a color ball directly on the table to nominate it,
+      // or clicking any non-target ball on the table to pick it as a Free Ball.
+      if (sim.mode === 'snooker') {
+        if (sim.snookerFreeBall && sim.snookerFreeBallNum === null) {
+          const clicked = sim.balls.find(
+            (b) =>
+              !b.pocketed &&
+              b.num !== 0 &&
+              !isLegalSnookerTarget(b.num, sim.snookerTarget) &&
+              Math.hypot(lx - b.x, ly - b.y) <= ballR + 10
+          );
+          if (clicked) {
+            handleSelectFreeBall(clicked.num);
+            return;
+          }
+          setStatusBanner('请先点击台面任意非目标球或上方按钮指定一颗自由球');
+          return;
+        }
+        if (!sim.snookerFreeBall && sim.snookerTarget === 'color' && sim.snookerNominatedColor === null) {
+          const clickedColor = sim.balls.find(
+            (b) =>
+              !b.pocketed &&
+              isSnookerColor(b.num) &&
+              Math.hypot(lx - b.x, ly - b.y) <= ballR + 10
+          );
+          if (clickedColor && isSnookerColor(clickedColor.num)) {
+            handleNominateColor(clickedColor.num);
+            return;
+          }
+          setStatusBanner('请先指定目标彩球（点击记分牌彩球或台面彩球）后再击球');
+          return;
+        }
+      }
       if (
         sim.isBreakShot &&
         sim.mode !== 'drills' &&
@@ -3813,6 +4419,9 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           turn={turn}
           phase={phase}
           pocketedSnapshot={pocketedSnapshot}
+          onNominateColor={handleNominateColor}
+          onSelectFreeBall={handleSelectFreeBall}
+          onConcede={handleSnookerConcede}
         />
       )}
 
@@ -3899,6 +4508,138 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
                     : 'cursor-default'
               }`}
             />
+
+            {/* Snooker Color Nomination / Free Ball Floating Picker */}
+            {mode === 'snooker' &&
+              phase === 'aiming' &&
+              turn === 'player' &&
+              ((!snookerHud.freeBall && snookerHud.target === 'color') ||
+                (snookerHud.freeBall && snookerHud.freeBallNum === null)) && (
+                <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#091018]/92 backdrop-blur-md border border-emerald-400/45 shadow-[0_8px_28px_rgba(0,0,0,0.65)]">
+                  <span className="text-xs font-semibold text-emerald-300 whitespace-nowrap">
+                    {snookerHud.freeBall
+                      ? '指定自由球：'
+                      : snookerHud.nominatedColor
+                        ? `已指定 ${getSnookerBallName(snookerHud.nominatedColor)}（可切换）：`
+                        : '请指定目标彩球：'}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {SNOOKER_COLOR_ORDER.map((num) => {
+                      const gone = pocketedSnapshot.includes(num);
+                      if (gone) return null;
+                      if (snookerHud.freeBall && isLegalSnookerTarget(num, snookerHud.target)) {
+                        return null;
+                      }
+                      const spot = SNOOKER_COLOR_SPOTS[num];
+                      const active = snookerHud.freeBall
+                        ? snookerHud.freeBallNum === num
+                        : snookerHud.nominatedColor === num;
+                      return (
+                        <button
+                          key={num}
+                          type="button"
+                          onClick={() =>
+                            snookerHud.freeBall
+                              ? handleSelectFreeBall(num)
+                              : handleNominateColor(num)
+                          }
+                          title={`${spot.name} (${num}分)`}
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition-all whitespace-nowrap ${
+                            active
+                              ? 'bg-white text-slate-950 ring-2 ring-emerald-400 scale-105'
+                              : 'bg-slate-800/90 text-slate-100 hover:bg-slate-700 border border-white/15'
+                          }`}
+                        >
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/30"
+                            style={{ backgroundColor: spot.color }}
+                          />
+                          {spot.name.replace('球', '')}
+                          <span className="font-mono-num opacity-75">{num}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+            {/* Snooker WPBSA Decision Modal (Foul Choice & Respotted Black Coin Toss) */}
+            {phase === 'snooker-decision' && snookerDecision && (
+              <div className="absolute inset-0 bg-[#05080C]/72 backdrop-blur-sm flex items-center justify-center p-4 z-30">
+                <div className="w-full max-w-sm rounded-2xl bg-[#111922] border border-slate-700/90 p-5 text-center shadow-2xl">
+                  {snookerDecision.kind === 'respotted-black-toss' ? (
+                    <>
+                      <h3 className="font-display text-xl font-bold text-white">争黑抽签获胜</h3>
+                      <p className="text-xs sm:text-sm text-slate-300 mt-1.5">
+                        双方比分打平，黑球已复位至黑球点。你赢得了选先手权，请选择由谁先开球：
+                      </p>
+                      <div className="mt-4 flex flex-col gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSnookerDecision('toss-self')}
+                          className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-500 transition-colors"
+                        >
+                          自己先打（D 区放球）
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSnookerDecision('toss-ai')}
+                          className="w-full py-2.5 px-4 rounded-xl bg-[#18222D] border border-slate-600 text-slate-100 text-sm font-medium hover:bg-[#202D3B] transition-colors"
+                        >
+                          让电脑先打
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-semibold mb-2">
+                        电脑犯规 · 你加 {snookerDecision.penalty} 分
+                      </div>
+                      <h3 className="font-display text-lg font-bold text-white">
+                        {snookerDecision.foulReason}
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-1">
+                        按斯诺克正式规则，作为未犯规方你拥有以下选择权：
+                      </p>
+                      <div className="mt-4 flex flex-col gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSnookerDecision('play-self')}
+                          className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-500 transition-colors"
+                        >
+                          {snookerDecision.scratched ? '自己击球（D 区放球）' : '自己击球'}
+                        </button>
+                        {snookerDecision.canFreeBall && (
+                          <button
+                            type="button"
+                            onClick={() => handleSnookerDecision('free-ball')}
+                            className="w-full py-2.5 px-4 rounded-xl bg-cyan-600/90 text-white text-sm font-semibold hover:bg-cyan-500 transition-colors"
+                          >
+                            指定自由球（Free Ball）
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleSnookerDecision('force-opponent')}
+                          className="w-full py-2.5 px-4 rounded-xl bg-[#18222D] border border-slate-600 text-slate-100 text-sm font-medium hover:bg-[#202D3B] transition-colors"
+                        >
+                          让电脑在当前球型继续打（Play Again）
+                        </button>
+                        {snookerDecision.canCallMiss && (
+                          <button
+                            type="button"
+                            onClick={() => handleSnookerDecision('reset-miss')}
+                            className="w-full py-2.5 px-4 rounded-xl bg-amber-500/15 border border-amber-400/45 text-amber-200 text-sm font-medium hover:bg-amber-500/25 transition-colors"
+                          >
+                            判空杆，复位原球位重打（Foul &amp; Miss）
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
 
             {phase === 'game-over' && winner && (
               <div className="absolute inset-0 bg-[#05080C]/75 backdrop-blur-sm flex items-center justify-center p-4">

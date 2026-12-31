@@ -20,7 +20,14 @@ const E_JAW = 0.76;
 const E_WALL = 0.82;
 
 export interface PhysicsStepCallbacks<T extends PhysicsBall = PhysicsBall> {
-  onBallContact?: (a: T, b: T, pairKey: number, vn: number, clackIndex: number) => number;
+  onBallContact?: (
+    a: T,
+    b: T,
+    pairKey: number,
+    vn: number,
+    clackIndex: number,
+    substepIndex: number
+  ) => number;
   onPairSeparate?: (pairKey: number) => void;
   onCushionHit?: (ball: T, isJaw: boolean) => void;
   onPocketed?: (ball: T, pocket: Pocket) => void;
@@ -199,7 +206,7 @@ export function stepBilliardsPhysics<T extends PhysicsBall>(
         const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
 
         if (callbacks?.onBallContact) {
-          clackIndex = callbacks.onBallContact(a, b, key, vn, clackIndex);
+          clackIndex = callbacks.onBallContact(a, b, key, vn, clackIndex, step);
         }
 
         const fMag = Math.max(0, K_STIFF * ov - C_DAMP * vn);

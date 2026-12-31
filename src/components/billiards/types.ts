@@ -1,13 +1,36 @@
 export type PoolMode = 'vs-ai' | 'snooker' | 'solo' | 'drills';
 export type TurnOwner = 'player' | 'ai';
 export type BallSuit = 'solid' | 'stripe';
-export type SnookerTarget = 'red' | 'color' | 2 | 3 | 4 | 5 | 6 | 7;
+export type SnookerColorNum = 2 | 3 | 4 | 5 | 6 | 7;
+export type SnookerTarget = 'red' | 'color' | SnookerColorNum;
 export type PlayPhase =
   | 'aiming'
   | 'placing-cue'
   | 'shooting'
   | 'ai-thinking'
+  | 'snooker-decision'
   | 'game-over';
+
+export interface SnookerPreShotSnapshot {
+  balls: Ball[];
+  target: SnookerTarget;
+  nominatedColor: SnookerColorNum | null;
+  freeBall: boolean;
+  freeBallNum: number | null;
+  shooter: TurnOwner;
+  isBreakShot: boolean;
+  respottedBlack: boolean;
+}
+
+export interface SnookerPendingDecision {
+  kind: 'foul-choice' | 'respotted-black-toss';
+  foulReason?: string;
+  penalty?: number;
+  scratched?: boolean;
+  canCallMiss?: boolean;
+  canFreeBall?: boolean;
+  nextTarget?: SnookerTarget;
+}
 
 export type Quat = [number, number, number, number]; // [w, x, y, z]
 
@@ -69,6 +92,10 @@ export interface SnookerHud {
   currentBreak: number;
   breakBalls: number[];
   target: SnookerTarget;
+  nominatedColor: SnookerColorNum | null;
+  freeBall: boolean;
+  freeBallNum: number | null;
+  touchingBallNames: string[];
   remainingReds: number;
   remainingPoints: number;
   respottedBlack: boolean;
