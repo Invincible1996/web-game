@@ -4132,15 +4132,15 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
   };
 
   return (
-    <div className="flex flex-col gap-2.5 text-slate-100">
+    <div className="flex flex-col gap-1.5 sm:gap-2 text-slate-100">
       {/* Top Floating Smoked-Glass Capsule Header */}
-      <header className="rounded-2xl lg:rounded-full obsidian-glass px-4 py-2 flex flex-wrap items-center justify-between gap-2.5 relative overflow-hidden">
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-2">
+      <header className="rounded-2xl xl:rounded-full obsidian-glass px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 relative overflow-hidden">
+        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+          <div className="flex items-center gap-1.5">
             <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#F3DFA2] via-[#D4AF63] to-[#8C6B28] text-[#141008] text-[10px] font-black flex items-center justify-center shadow-[0_0_12px_rgba(212,175,99,0.4)] shrink-0">
               8
             </span>
-            <h1 className="font-display text-base sm:text-lg font-bold text-slate-50 tracking-wide whitespace-nowrap">
+            <h1 className="font-display text-sm sm:text-base font-bold text-slate-50 tracking-wide whitespace-nowrap">
               {mode === 'vs-ai'
                 ? '中式黑 8'
                 : mode === 'snooker'
@@ -4149,7 +4149,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
                     ? '残局特训'
                     : '单人清台'}
             </h1>
-            <span className="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF63]/14 text-[#F3DFA2] border border-[#D4AF63]/28 whitespace-nowrap font-medium">
+            <span className="hidden xl:inline-block text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF63]/14 text-[#F3DFA2] border border-[#D4AF63]/28 whitespace-nowrap font-medium">
               {mode === 'vs-ai'
                 ? '赛事规则'
                 : mode === 'snooker'
@@ -4463,9 +4463,9 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
       )}
 
       {/* Center Extra-Wide Table Stage with Unified Liquid-Glass Control Rail */}
-      <section className="rounded-3xl obsidian-stage p-2 sm:p-2.5 flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-300 min-w-0">
+      <section className="rounded-2xl sm:rounded-3xl obsidian-stage p-2 flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <div className="flex items-center gap-2 text-xs text-slate-300 min-w-0">
             {(mode === 'vs-ai' || mode === 'snooker') && (
               <span
                 className={`inline-flex items-center gap-1.5 font-semibold shrink-0 ${
@@ -4521,8 +4521,21 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_228px] gap-2 sm:gap-2.5 items-stretch">
-          <div className="relative w-full aspect-[920/520] max-h-[calc(100vh-180px)] mx-auto rounded-xl overflow-hidden bg-[#080C10] border border-white/10 shadow-[inset_0_0_40px_rgba(0,0,0,0.65)]">
+        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_212px] xl:grid-cols-[minmax(0,1fr)_228px] gap-2 items-stretch">
+          <div className="flex items-center justify-center min-w-0">
+            <div
+              className={`relative w-full aspect-[920/520] mx-auto rounded-xl overflow-hidden bg-[#080C10] border border-white/10 shadow-[inset_0_0_40px_rgba(0,0,0,0.65)] ${
+                mode === 'snooker' || mode === 'drills'
+                  ? 'max-h-[calc(100vh-232px)]'
+                  : 'max-h-[calc(100vh-178px)]'
+              }`}
+              style={{
+                maxWidth:
+                  mode === 'snooker' || mode === 'drills'
+                    ? 'calc((100vh - 232px) * 920 / 520)'
+                    : 'calc((100vh - 178px) * 920 / 520)',
+              }}
+            >
             <canvas
               ref={canvasRef}
               width={CANVAS_W * 2}
@@ -4552,13 +4565,13 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
               turn === 'player' &&
               ((!snookerHud.freeBall && snookerHud.target === 'color') ||
                 (snookerHud.freeBall && snookerHud.freeBallNum === null)) && (
-                <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#091018]/92 backdrop-blur-md border border-emerald-400/45 shadow-[0_8px_28px_rgba(0,0,0,0.65)]">
-                  <span className="text-xs font-semibold text-emerald-300 whitespace-nowrap">
+                <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#091018]/88 backdrop-blur-md border border-emerald-400/40 shadow-[0_6px_20px_rgba(0,0,0,0.6)]">
+                  <span className="text-[11px] font-semibold text-emerald-300 whitespace-nowrap">
                     {snookerHud.freeBall
                       ? '瞄准即选自由球，或点选：'
                       : snookerHud.nominatedColor
-                        ? `已指定 ${getSnookerBallName(snookerHud.nominatedColor)}（可切换）：`
-                        : '瞄准即指定彩球，或点选：'}
+                        ? `已指定 ${getSnookerBallName(snookerHud.nominatedColor)}：`
+                        : '瞄准即指定彩球：'}
                   </span>
                   <div className="flex items-center gap-1.5">
                     {SNOOKER_COLOR_ORDER.map((num) => {
@@ -4737,13 +4750,14 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
                 </div>
               </div>
             )}
+            </div>
           </div>
 
           {/* Unified Right Side Control Rail: Cue Spin + Power Gauge + Lock/Strike */}
-          <aside className="flex flex-col gap-2 min-h-0">
-            <div className="flex-1 min-h-0 grid grid-cols-[1fr_64px] gap-2 items-stretch">
+          <aside className="flex flex-col gap-1.5 min-h-0">
+            <div className="flex-1 min-h-0 grid grid-cols-[1fr_58px] xl:grid-cols-[1fr_62px] gap-1.5 items-stretch">
               {/* Cue Tip Contact / English (Spin) Panel */}
-              <div className="rounded-2xl obsidian-well p-2.5 flex flex-col items-center justify-between gap-2 min-h-0">
+              <div className="rounded-2xl obsidian-well p-2 flex flex-col items-center justify-between gap-1.5 min-h-0">
                 <div className="w-full flex items-center justify-between gap-1">
                   <button
                     type="button"
@@ -4775,7 +4789,7 @@ export const BilliardsGame: React.FC<{ onStatsChange?: (s: PoolStats) => void }>
                   }}
                   aria-label="母球击打点：轻点打开精调弹窗，长按拖动直接调整位置"
                   title="轻点打开大球精调弹窗 · 长按拖动直接调整击打点"
-                  className={`w-[72px] h-[72px] sm:w-[82px] sm:h-[82px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFFFFF_0%,#E2E8F0_65%,#94A3B8_100%)] border-2 shadow-[0_6px_16px_rgba(0,0,0,0.5)] relative shrink-0 touch-none select-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 group ${
+                  className={`w-[62px] h-[62px] xl:w-[74px] xl:h-[74px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFFFFF_0%,#E2E8F0_65%,#94A3B8_100%)] border-2 shadow-[0_6px_16px_rgba(0,0,0,0.5)] relative shrink-0 touch-none select-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 group ${
                     tipScrubbing
                       ? 'border-emerald-400 scale-105 ring-4 ring-emerald-500/30 cursor-grabbing'
                       : 'border-slate-600 hover:border-emerald-400 cursor-pointer'
